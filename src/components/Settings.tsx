@@ -164,7 +164,7 @@ export default function Settings({ profile, setProfile, onSetCustomProgram }: Pr
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {([
-            { id: 'hyrox',    emoji: '🏃', label: 'Hyrox Hybrid', desc: 'The 12-week race plan — runs, stations, compromised bricks and sims.' },
+            { id: 'hyrox',    emoji: '🏃', label: 'Hyrox Hybrid', desc: 'The 16-week race plan — runs, stations, compromised bricks and sims.' },
             { id: 'strength', emoji: '🏋️', label: 'Strength (PPL)', desc: 'Full gym sessions on a Push / Pull / Legs split. Pure lifting, no Hyrox stations.' },
             { id: 'custom',   emoji: '📋', label: 'Custom Program', desc: 'Your own program — enter it below and it cycles across your training days.' },
           ] as const).map(({ id, emoji, label, desc }) => {
@@ -229,15 +229,15 @@ export default function Settings({ profile, setProfile, onSetCustomProgram }: Pr
               {profile.raceDate && (() => {
                 const weeks = weeksUntilRace(profile.raceDate)
                 if (weeks === null) return <span style={{ fontSize: 12, color: '#d63b2f', fontWeight: 600 }}>Race day passed</span>
-                const entryWeek = Math.max(1, 13 - weeks)
+                const entryWeek = Math.max(1, 17 - weeks)
                 return (
                   <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                     <span style={{ fontSize: 12, color: weeks <= 2 ? '#d63b2f' : weeks <= 5 ? '#e8962a' : '#2a8c5a', fontWeight: 700 }}>
                       {weeks === 0 ? 'Race week!' : `${weeks} week${weeks !== 1 ? 's' : ''} to race`}
                     </span>
-                    {weeks < 12 && (
+                    {weeks < 16 && (
                       <span style={{ fontSize: 11, color: '#666' }}>
-                        → entering at Week {entryWeek} of 12
+                        → entering at Week {entryWeek} of 16
                       </span>
                     )}
                   </div>
@@ -245,8 +245,8 @@ export default function Settings({ profile, setProfile, onSetCustomProgram }: Pr
               })()}
             </div>
             <div style={{ fontSize: 11, color: '#555', marginTop: 6, lineHeight: 1.5 }}>
-              Set your race date and the plan start (Week 1 Monday) is calculated automatically — 12 weeks out.
-              If you have fewer than 12 weeks, you'll jump in at the right point in the plan.
+              Set your race date and the plan start (Week 1 Monday) is calculated automatically — 16 weeks out.
+              If you have fewer than 16 weeks, you'll jump in at the right point in the plan.
             </div>
           </div>
 

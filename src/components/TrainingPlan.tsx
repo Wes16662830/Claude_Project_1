@@ -89,7 +89,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
     const start = new Date(y, m - 1, d)
     const today = new Date(); today.setHours(0, 0, 0, 0)
     const diff = Math.floor((today.getTime() - start.getTime()) / 86400000)
-    if (diff < 0 || diff >= 84) return null
+    if (diff < 0 || diff >= 112) return null
     return Math.floor(diff / 7) + 1
   })()
 
@@ -196,7 +196,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
           </div>
         </div>
         <div style={{ fontSize: 12, color: '#555', marginBottom: 14 }}>
-          Plan intensity ramp. Peaks at Week 8 (GRIND), full simulation at Week 10, taper through to race day.
+          Plan intensity ramp. Strength focus weeks 1–6, Hyrox build 7–11, peaks week 13, full simulation week 14, taper to race day.
         </div>
         <div style={{ display: 'flex', gap: 4, alignItems: 'flex-end', height: 60 }}>
           {TRAINING_PLAN.map(week => {
@@ -359,7 +359,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
         const isCurrent = currentWeekNum === week.week
         const isPast = currentWeekNum !== null && week.week < currentWeekNum
         const weeksLeft = profile.raceDate ? weeksUntilRace(profile.raceDate) : null
-        const isRaceWeek = weeksLeft === 0 && week.week === 12
+        const isRaceWeek = weeksLeft === 0 && week.week === 16
 
         return (
           <div id={`week-${week.week}`} key={week.week} style={{ background: '#111', border: `1px solid ${isCurrent ? '#e8962a55' : '#1e1e1e'}`, borderRadius: 12, marginBottom: 12, overflow: 'hidden', opacity: isPast ? 0.55 : 1, transition: 'opacity 0.2s' }}>

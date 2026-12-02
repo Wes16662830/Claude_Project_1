@@ -376,13 +376,13 @@ export const DEFAULT_PROFILE: Profile = {
 // Race date helpers
 // ---------------------------------------------------------------------------
 
-/** Given a race date, compute the Monday that is exactly 12 weeks before it. */
+/** Given a race date, compute the Monday that is exactly 16 weeks before it. */
 export function raceDateToPlanStart(raceDate: string): string {
   if (!raceDate) return ''
   const [y, m, d] = raceDate.split('-').map(Number)
   const race = new Date(y, m - 1, d)
-  // 84 days before race = Week 1 Monday (plan is exactly 12 weeks)
-  const approxStart = new Date(race.getTime() - 84 * 86400000)
+  // 112 days before race = Week 1 Monday (plan is exactly 16 weeks)
+  const approxStart = new Date(race.getTime() - 112 * 86400000)
   // Snap back to Monday (JS getDay: 0=Sun, 1=Mon … 6=Sat)
   const dow = approxStart.getDay()
   const daysBack = dow === 0 ? 6 : dow - 1
