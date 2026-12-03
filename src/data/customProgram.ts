@@ -4,6 +4,7 @@
 
 import type { TrainingSession } from './trainingPlan'
 import type { CustomProgram, CustomDay } from './profile'
+import builtinData from './builtinPrograms.json'
 
 // The plan's 5 weekly workout days (Mon,Tue,Thu,Sat,Sun) — same as PPL mode.
 export function customDayForSlot(program: CustomProgram, weekNum: number, slot: number): CustomDay | null {
@@ -94,4 +95,13 @@ export function upperLowerTemplate(): CustomProgram {
     name: 'Upper / Lower',
     days: [blank('Upper A'), blank('Lower A'), blank('Upper B'), blank('Lower B')],
   }
+}
+
+// Built-in gym programs shipped with the app (the athlete's own PPL, used with
+// permission). The first is the default when no program has been chosen.
+export const BUILTIN_PROGRAMS = builtinData as CustomProgram[]
+
+/** The program Gym mode should run: the user's choice, else the default built-in. */
+export function getActiveProgram(profile: { customProgram: CustomProgram | null }): CustomProgram | null {
+  return profile.customProgram ?? BUILTIN_PROGRAMS[0] ?? null
 }

@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { type Profile, type CustomProgram, type CustomDay, type CustomExercise } from '../data/profile'
-import { upperLowerTemplate, parseProgramText, encodeProgram, decodeProgram } from '../data/customProgram'
+import { upperLowerTemplate, parseProgramText, encodeProgram, decodeProgram, BUILTIN_PROGRAMS } from '../data/customProgram'
 
 const card: CSSProperties = {
   background: '#111', border: '1px solid #1e1e1e', borderRadius: 12, padding: '20px 24px',
@@ -314,6 +314,7 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram, onSet
   }
 
   const inLibrary = active ? library.some(l => l.name === active.name) : true
+  const runningName = (active ?? BUILTIN_PROGRAMS[0])?.name
 
   return (
     <>
@@ -322,6 +323,30 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram, onSet
         <div style={{ fontSize: 12, color: '#666', marginBottom: 14, lineHeight: 1.6 }}>
           Import program spreadsheets you own (.xlsx — e.g. a 4x / 5x / 6x PPL). They’re read on this device only — nothing is uploaded.
           Pick one, then choose <b style={{ color: '#e8962a' }}>Gym Program</b> in Workout Mode (or 💪 Gym on the Today tab).
+        </div>
+
+        {/* Built-in programs — ready to go, no import needed */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 14 }}>
+          {BUILTIN_PROGRAMS.map(p => {
+            const isActive = runningName === p.name
+            const exCount = p.days.reduce((n, d) => n + d.exercises.length, 0)
+            return (
+              <div key={p.name} style={{
+                display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
+                background: isActive ? '#e8962a14' : '#0d0d0d', border: `1px solid ${isActive ? '#e8962a66' : '#1e1e1e'}`,
+              }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: isActive ? '#e8962a' : '#f0ede8' }}>
+                    {p.name} <span style={{ fontSize: 9, fontWeight: 800, color: '#2a8c5a', border: '1px solid #2a8c5a55', borderRadius: 4, padding: '1px 5px', marginLeft: 4, verticalAlign: 'middle' }}>BUILT-IN</span>
+                  </div>
+                  <div style={{ fontSize: 11, color: '#666' }}>{p.days.length} days · {exCount} exercises</div>
+                </div>
+                {isActive
+                  ? <span style={{ fontSize: 10, fontWeight: 800, color: '#e8962a', letterSpacing: '0.6px' }}>ACTIVE</span>
+                  : <button onClick={() => onSetProgramLibrary(library, p)} style={{ ...smallBtn, borderColor: '#e8962a66', color: '#e8962a' }}>Use</button>}
+              </div>
+            )
+          })}
         </div>
 
         <label style={{ ...smallBtn, display: 'inline-block', borderColor: '#2a8c5a', color: '#2a8c5a', opacity: busy ? 0.6 : 1 }}>

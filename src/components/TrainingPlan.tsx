@@ -10,10 +10,11 @@ import {
   type Profile, type StationId, type ResolvedStation,
 } from '../data/profile'
 import { getStrengthSession, planWorkoutSlot } from '../data/strengthPlan'
-import { customDayForSlot, customSessionFromDay } from '../data/customProgram'
+import { customDayForSlot, customSessionFromDay, getActiveProgram } from '../data/customProgram'
 import { fmtTime } from '../data/raceData'
 import NoteBox from './NoteBox'
 import { ExerciseList } from './ExerciseSheet'
+import { biasFromTitle } from '../data/exerciseLibrary'
 
 const ALL_STATIONS: StationId[] = [
   'skierg', 'sled_push', 'sled_pull', 'bbj', 'row', 'farmers', 's_lunges', 'wall_balls',
@@ -110,7 +111,8 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
   const trainingAlone = profile.trainingMode === 'solo'
   const workoutMode = profile.workoutMode ?? 'hyrox'
   const strengthMode = workoutMode === 'strength'
-  const customMode = workoutMode === 'custom' && !!profile.customProgram
+  const activeProgram = getActiveProgram(profile)
+  const customMode = workoutMode === 'custom' && !!activeProgram
 
   const runSegment = profile.segments.find(s => s.id === 'running')
   const targetPace = runSegment?.targetSeconds ?? 272
@@ -181,12 +183,12 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
         <div style={{ background: '#e8962a15', border: '1px solid #e8962a55', borderRadius: 12, padding: '14px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 18 }}>💪</span>
           <div style={{ fontSize: 13, color: '#e8962a', lineHeight: 1.5 }}>
-            <b>Gym Program mode</b> — workout days show "{profile.customProgram?.name}" cycling across your training days. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
+            <b>Gym Program mode</b> — workout days show "{activeProgram?.name}" cycling across your training days. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
           </div>
         </div>
       )}
 
-      {workoutMode === 'custom' && !profile.customProgram && (
+      {workoutMode === 'custom' && !activeProgram && (
         <div style={{ background: '#1a1400', border: '1px solid #e8962a44', borderRadius: 12, padding: '14px 18px', marginBottom: 16, fontSize: 13, color: '#e8962a', lineHeight: 1.5 }}>
           Gym Program mode is on but no program is set up — import or add one in <b>Settings → Gym Programs</b>. Showing the Hyrox plan for now.
         </div>
@@ -414,13 +416,13 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
                   const isWorkoutDay = !planIsRest && !planIsRace
                   // Global mode swaps workout days (never rest/race) for PPL or custom sessions
                   const slotIdx = planWorkoutSlot(planIdx)
-                  const custDay = customMode && profile.customProgram ? customDayForSlot(profile.customProgram, week.week, slotIdx) : null
+                  const custDay = customMode && activeProgram ? customDayForSlot(activeProgram, week.week, slotIdx) : null
                   const useStrength = strengthMode && isWorkoutDay
-                  const useCustom = customMode && isWorkoutDay && !!custDay && !!profile.customProgram
+                  const useCustom = customMode && isWorkoutDay && !!custDay && !!activeProgram
                   const s = useStrength
                     ? getStrengthSession(week.week, slotIdx, profile.fitnessLevel)
-                    : useCustom && custDay && profile.customProgram
-                    ? customSessionFromDay(profile.customProgram, custDay)
+                    : useCustom && custDay && activeProgram
+                    ? customSessionFromDay(activeProgram, custDay)
                     : planS
                   const rawType = s.type as string
                   const type: SessionType = rawType === 'race' ? 'sim' : s.type
@@ -488,7 +490,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
                       <div style={{ fontSize: 14, fontWeight: 600, color: '#f0ede8', marginBottom: 4, lineHeight: 1.3 }}>{s.title}</div>
                       {s.duration && <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>{s.duration}</div>}
                       {s.exercises?.length
-                        ? <div style={{ marginBottom: 6 }}><ExerciseList exercises={s.exercises} compact /></div>
+                        ? <div style={{ marginBottom: 6 }}><ExerciseList exercises={s.exercises} compact bias={biasFromTitle(s.title)} /></div>
                         : s.detail && <div style={{ fontSize: 12, color: '#aaa', lineHeight: 1.6, marginBottom: 6, whiteSpace: 'pre-line' }}>{s.detail}</div>}
 
                       {/* Equipment subs */}

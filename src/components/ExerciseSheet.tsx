@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { CustomExercise } from '../data/profile'
-import { loadExerciseDb, findExercise, EX_IMG_BASE, type ExDbEntry } from '../data/exerciseLibrary'
+import { loadExerciseDb, findExercise, EX_IMG_BASE, type ExDbEntry, type DayBias } from '../data/exerciseLibrary'
 
 function videoLink(name: string) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(`how to ${name} exercise form`)}`
@@ -12,7 +12,7 @@ const chip: CSSProperties = {
 
 // Full-screen exercise card: picture (start/end positions), muscles, how-to,
 // the programme's prescription, notes and substitutions.
-export function ExerciseSheet({ exercise, onClose }: { exercise: CustomExercise; onClose: () => void }) {
+export function ExerciseSheet({ exercise, onClose, bias }: { exercise: CustomExercise; onClose: () => void; bias?: DayBias }) {
   const [shown, setShown] = useState<CustomExercise>(exercise)
   const [match, setMatch] = useState<ExDbEntry | null | undefined>(undefined)
   const [err, setErr] = useState(false)
@@ -22,10 +22,10 @@ export function ExerciseSheet({ exercise, onClose }: { exercise: CustomExercise;
     let live = true
     setMatch(undefined); setErr(false); setFrame(0)
     loadExerciseDb()
-      .then(db => { if (live) setMatch(findExercise(shown.name, db)) })
+      .then(db => { if (live) setMatch(findExercise(shown.name, db, bias)) })
       .catch(() => { if (live) { setErr(true); setMatch(null) } })
     return () => { live = false }
-  }, [shown.name])
+  }, [shown.name, bias])
 
   // Alternate start/end photos so it reads like a short demo
   useEffect(() => {
@@ -158,7 +158,7 @@ export function ExerciseSheet({ exercise, onClose }: { exercise: CustomExercise;
 }
 
 // Tappable exercise rows for a session
-export function ExerciseList({ exercises, compact = false }: { exercises: CustomExercise[]; compact?: boolean }) {
+export function ExerciseList({ exercises, compact = false, bias }: { exercises: CustomExercise[]; compact?: boolean; bias?: DayBias }) {
   const [open, setOpen] = useState<CustomExercise | null>(null)
   return (
     <>
@@ -190,7 +190,7 @@ export function ExerciseList({ exercises, compact = false }: { exercises: Custom
           )
         })}
       </div>
-      {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} />}
+      {open && <ExerciseSheet exercise={open} onClose={() => setOpen(null)} bias={bias} />}
     </>
   )
 }

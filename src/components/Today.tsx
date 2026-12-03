@@ -3,9 +3,10 @@ import { TRAINING_PLAN, SESSION_COLORS, PHASE_COLORS, type SessionType } from '.
 import { SESSION_MOTIVATION } from '../data/sessionMotivation'
 import { type Profile, weeksUntilRace, mapCalendarDayToPlanDay, resolveWorkoutMode, fillTemplate } from '../data/profile'
 import { getStrengthSession, planWorkoutSlot } from '../data/strengthPlan'
-import { customDayForSlot, customSessionFromDay } from '../data/customProgram'
+import { customDayForSlot, customSessionFromDay, getActiveProgram } from '../data/customProgram'
 import NoteBox from './NoteBox'
 import { ExerciseList } from './ExerciseSheet'
+import { biasFromTitle } from '../data/exerciseLibrary'
 
 // ─── Beep + vibrate on phase changes ────────────────────────────────────────
 
@@ -465,14 +466,15 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
   const mode = resolveWorkoutMode(profile, sessionId)
   const isWorkoutDay = !planIsRest && !planIsRace
   const slot = planWorkoutSlot(pos.planDayIndex)
-  const customDay = profile.customProgram ? customDayForSlot(profile.customProgram, pos.weekNum, slot) : null
+  const activeProgram = getActiveProgram(profile)
+  const customDay = activeProgram ? customDayForSlot(activeProgram, pos.weekNum, slot) : null
 
   const useStrength = mode === 'strength' && isWorkoutDay
   const useCustom = mode === 'custom' && isWorkoutDay && !!customDay
   const session = useStrength
     ? getStrengthSession(pos.weekNum, slot, profile.fitnessLevel)
-    : useCustom && customDay && profile.customProgram
-    ? customSessionFromDay(profile.customProgram, customDay)
+    : useCustom && customDay && activeProgram
+    ? customSessionFromDay(activeProgram, customDay)
     : planSession
 
   const rawType = session.type as string
@@ -575,7 +577,7 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
               {session.exercises?.length ? (
                 <div style={{ marginBottom: notesText ? 12 : 0 }}>
                   <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>Tap an exercise for pictures & how-to</div>
-                  <ExerciseList exercises={session.exercises} />
+                  <ExerciseList exercises={session.exercises} bias={biasFromTitle(session.title)} />
                 </div>
               ) : session.detail && (
                 <div style={{ fontSize: 14, color: '#bbb', lineHeight: 1.8, marginBottom: notesText ? 12 : 0, whiteSpace: 'pre-line' }}>{session.detail}</div>
