@@ -83,22 +83,42 @@ function fmt(secs: number): string {
 function getPlanPos(
   startDate: string,
   restDays: number[],
-): { weekNum: number; planDayIndex: number; calendarDay: number } | null {
-  if (!startDate) return null
-  const [y, mo, d] = startDate.split('-').map(Number)
-  const start = new Date(y, mo - 1, d)
-  // Snap the start to the Monday of its week so plan days always line up with
-  // the real calendar — even if planStartDate wasn't saved exactly on a Monday.
-  const startDow = (start.getDay() + 6) % 7           // 0 = Mon … 6 = Sun
-  const startMonday = new Date(start.getTime() - startDow * 86400000)
+): { weekNum: number; planDayIndex: number; calendarDay: number; looped: boolean } {
   const today = new Date(); today.setHours(0, 0, 0, 0)
-  const diff = Math.floor((today.getTime() - startMonday.getTime()) / 86400000)
-  if (diff < 0 || diff >= 112) return null
   const calendarDay = (today.getDay() + 6) % 7        // today's real weekday, 0 = Mon
+  const day = 86400000
+
+  // Anchor Monday: the plan start's Monday if set, else a fixed reference Monday
+  // (2024-01-01 was a Monday) so the cycle is always deterministic.
+  let anchor: Date
+  if (startDate) {
+    const [y, mo, d] = startDate.split('-').map(Number)
+    const start = new Date(y, mo - 1, d)
+    const startDow = (start.getDay() + 6) % 7
+    anchor = new Date(start.getTime() - startDow * day)
+  } else {
+    anchor = new Date(2024, 0, 1)
+  }
+
+  const diff = Math.floor((today.getTime() - anchor.getTime()) / day)
+
+  // Inside the race-anchored 16-week block → countdown periodization
+  if (startDate && diff >= 0 && diff < 112) {
+    return {
+      weekNum: Math.floor(diff / 7) + 1,
+      calendarDay,
+      planDayIndex: mapCalendarDayToPlanDay(calendarDay, restDays),
+      looped: false,
+    }
+  }
+
+  // Otherwise cycle the 16 weeks continuously so there's always a session
+  const wk = ((Math.floor(diff / 7) % 16) + 16) % 16
   return {
-    weekNum: Math.floor(diff / 7) + 1,
+    weekNum: wk + 1,
     calendarDay,
     planDayIndex: mapCalendarDayToPlanDay(calendarDay, restDays),
+    looped: true,
   }
 }
 
@@ -410,83 +430,21 @@ function TimerDisplay({ mode, accentColor }: TDisplayProps) {
 // ─── Main Today Component ────────────────────────────────────────────────────
 
 export default function Today({ profile, completed, onToggleComplete, onSetDayMode, onSetWorkoutMode, notes, onSetNote }: Props) {
-  const globalMode = profile.workoutMode ?? 'hyrox'
   const pos = getPlanPos(profile.planStartDate, profile.restDays ?? [2, 4])
+  const raceWeeksLeft = profile.raceDate ? weeksUntilRace(profile.raceDate) : null
 
-  // No start date set
-  if (!profile.planStartDate) {
-    const weeksLeft = profile.raceDate ? weeksUntilRace(profile.raceDate) : null
+  // Race week — a dedicated send-off screen the week of the race
+  if (!pos.looped && raceWeeksLeft === 0) {
     return (
       <div style={{ padding: 24, maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
-          <ModeSwitch mode={globalMode} onChange={onSetWorkoutMode} />
+        <div style={{ fontSize: 64, marginBottom: 16 }}>🏆</div>
+        <div style={{ fontSize: 24, fontWeight: 800, color: '#e8962a', marginBottom: 8 }}>Race week!</div>
+        <div style={{ fontSize: 14, color: '#aaa', lineHeight: 1.7, marginBottom: 8 }}>
+          16 weeks of work done. Time to race. Trust the training, attack every station, run your own race.
         </div>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>📅</div>
-        <div style={{ fontSize: 22, fontWeight: 700, color: '#f0ede8', marginBottom: 8 }}>Set your race date</div>
-        <div style={{ fontSize: 14, color: '#666', lineHeight: 1.7, marginBottom: 24 }}>
-          Go to <b style={{ color: '#e8962a' }}>Settings → Races &amp; Targets → Race Date</b> and pick your event date.
-          The plan start date is calculated automatically — 16 weeks out. If you have fewer weeks, you jump in at the right point.
+        <div style={{ fontSize: 13, color: '#666', fontStyle: 'italic' }}>
+          {profile.nextRaceName || 'Race day'} target: {Math.floor(profile.targetFinishSeconds / 60)}:{String(profile.targetFinishSeconds % 60).padStart(2, '0')}
         </div>
-        {weeksLeft !== null && (
-          <div style={{ fontSize: 12, color: '#444', background: '#111', borderRadius: 8, padding: '12px 16px', textAlign: 'left', lineHeight: 1.7 }}>
-            {weeksLeft} week{weeksLeft !== 1 ? 's' : ''} until race day.
-            {weeksLeft < 16 ? ` You'll enter at Week ${Math.max(1, 17 - weeksLeft)} of the plan.` : ' Full 16-week plan available.'}
-          </div>
-        )}
-        {!profile.raceDate && (
-          <div style={{ fontSize: 12, color: '#444', background: '#111', borderRadius: 8, padding: '12px 16px', textAlign: 'left', lineHeight: 1.7 }}>
-            Tip: The plan is 16 weeks. Set your race date in Settings and everything will auto-configure.
-          </div>
-        )}
-      </div>
-    )
-  }
-
-  // Before or after the plan window
-  if (!pos) {
-    const start = new Date(profile.planStartDate)
-    const today = new Date(); today.setHours(0, 0, 0, 0)
-    const isBefore = today < start
-    const weeksLeft = profile.raceDate ? weeksUntilRace(profile.raceDate) : null
-    const daysToStart = Math.ceil((start.getTime() - today.getTime()) / 86400000)
-
-    if (!isBefore && weeksLeft !== null && weeksLeft === 0) {
-      // Race week — plan is technically done, but race is this week
-      return (
-        <div style={{ padding: 24, maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-          <div style={{ fontSize: 64, marginBottom: 16 }}>🏆</div>
-          <div style={{ fontSize: 24, fontWeight: 800, color: '#e8962a', marginBottom: 8 }}>Race week!</div>
-          <div style={{ fontSize: 14, color: '#aaa', lineHeight: 1.7, marginBottom: 8 }}>
-            16 weeks of work done. Time to race. Trust the training, attack every station, run your own race.
-          </div>
-          <div style={{ fontSize: 13, color: '#666', fontStyle: 'italic' }}>
-            {profile.nextRaceName || 'Race day'} target: {Math.floor(profile.targetFinishSeconds / 60)}:{String(profile.targetFinishSeconds % 60).padStart(2, '0')}
-          </div>
-        </div>
-      )
-    }
-
-    return (
-      <div style={{ padding: 24, maxWidth: 600, margin: '0 auto', textAlign: 'center' }}>
-        <div style={{ maxWidth: 420, margin: '0 auto 24px' }}>
-          <ModeSwitch mode={globalMode} onChange={onSetWorkoutMode} />
-        </div>
-        <div style={{ fontSize: 48, marginBottom: 16 }}>{isBefore ? '⏳' : '🏁'}</div>
-        <div style={{ fontSize: 20, fontWeight: 700, color: '#f0ede8', marginBottom: 8 }}>
-          {isBefore
-            ? daysToStart === 1 ? 'Plan starts tomorrow!' : `Plan starts in ${daysToStart} days`
-            : 'Training block complete!'}
-        </div>
-        <div style={{ fontSize: 14, color: '#666', lineHeight: 1.6, marginBottom: 12 }}>
-          {isBefore
-            ? 'Get your kit ready. Rest, eat well, and show up on Day 1.'
-            : 'The 16 weeks are done. How did the race go? Update your result in Settings → Segment Splits.'}
-        </div>
-        {weeksLeft !== null && !isBefore && (
-          <div style={{ fontSize: 13, color: '#e8962a', fontWeight: 600 }}>
-            {weeksLeft} week{weeksLeft !== 1 ? 's' : ''} until {profile.nextRaceName || 'race day'}
-          </div>
-        )}
       </div>
     )
   }
@@ -535,6 +493,17 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
 
       {/* Quick training-style switch — always visible */}
       <ModeSwitch mode={mode} onChange={m => { onSetWorkoutMode(m); onSetDayMode(sessionId, null) }} />
+
+      {pos.looped && (
+        <div style={{ background: '#0d1f2d', border: '1px solid #4a9fd444', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#4a9fd4', lineHeight: 1.5 }}>
+          🔄 <b>Ongoing training</b> — cycling the 16-week plan (Week {pos.weekNum}).{' '}
+          {profile.raceDate
+            ? (raceWeeksLeft !== null && raceWeeksLeft > 16
+                ? `Your race block begins in ${raceWeeksLeft - 16} week${raceWeeksLeft - 16 !== 1 ? 's' : ''}.`
+                : 'Set a new race date in Settings to start a fresh 16-week block.')
+            : 'Set a race date in Settings for a countdown and race-specific build.'}
+        </div>
+      )}
 
       {mode === 'custom' && isWorkoutDay && !customDay && (
         <div style={{ background: '#1a1400', border: '1px solid #e8962a44', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#e8962a', lineHeight: 1.5 }}>

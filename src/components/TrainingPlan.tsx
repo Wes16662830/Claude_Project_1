@@ -82,17 +82,22 @@ interface Props {
 }
 
 export default function TrainingPlan({ profile, completed, onToggleComplete, notes, onSetNote }: Props) {
-  // Compute current plan week from dates (weeks aligned to the real Monday)
+  // Compute current plan week from dates (weeks aligned to the real Monday,
+  // cycling the 16-week block continuously outside the race window).
   const currentWeekNum = (() => {
-    if (!profile.planStartDate) return null
-    const [y, m, d] = profile.planStartDate.split('-').map(Number)
-    const start = new Date(y, m - 1, d)
-    const startDow = (start.getDay() + 6) % 7
-    const startMonday = new Date(start.getTime() - startDow * 86400000)
     const today = new Date(); today.setHours(0, 0, 0, 0)
-    const diff = Math.floor((today.getTime() - startMonday.getTime()) / 86400000)
-    if (diff < 0 || diff >= 112) return null
-    return Math.floor(diff / 7) + 1
+    const dayMs = 86400000
+    let anchor: Date
+    if (profile.planStartDate) {
+      const [y, m, d] = profile.planStartDate.split('-').map(Number)
+      const start = new Date(y, m - 1, d)
+      anchor = new Date(start.getTime() - ((start.getDay() + 6) % 7) * dayMs)
+    } else {
+      anchor = new Date(2024, 0, 1)
+    }
+    const diff = Math.floor((today.getTime() - anchor.getTime()) / dayMs)
+    if (profile.planStartDate && diff >= 0 && diff < 112) return Math.floor(diff / 7) + 1
+    return ((Math.floor(diff / 7) % 16) + 16) % 16 + 1
   })()
 
   const [expandedWeeks, setExpandedWeeks] = useState<Set<number>>(() =>
