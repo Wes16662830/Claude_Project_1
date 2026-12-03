@@ -166,7 +166,7 @@ export default function Settings({ profile, setProfile, onSetCustomProgram, onSe
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {([
             { id: 'hyrox',    emoji: '🏃', label: 'Hyrox Hybrid', desc: 'The 16-week race plan — runs, stations, compromised bricks and sims.' },
-            { id: 'strength', emoji: '🏋️', label: 'Strength (PPL)', desc: 'Full gym sessions on a Push / Pull / Legs split. Pure lifting, no Hyrox stations.' },
+            { id: 'strength', emoji: '🏋️', label: 'Strength (PPL)', desc: 'Hybrid PPL — 6 rotating Push/Pull/Legs sessions with warm-ups, RPE, rest, substitutions and cues; phases follow your Hyrox block.' },
             { id: 'custom',   emoji: '💪', label: 'Gym Program', desc: 'Your imported/own gym program (e.g. a PPL spreadsheet) — set it up below.' },
           ] as const).map(({ id, emoji, label, desc }) => {
             const sel = (profile.workoutMode ?? 'hyrox') === id

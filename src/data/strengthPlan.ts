@@ -1,7 +1,11 @@
-// Full strength gym program — Push / Pull / Legs split.
-// Used when the user switches a day (or the whole plan) to "Strength" mode.
-// Returns TrainingSession-shaped objects so the existing Today / Training Plan
-// UI can render them with no special-casing.
+// "Hybrid PPL" — an original Push / Pull / Legs strength & size program for
+// the PPL workout mode. Six rotating sessions (A = strength-led, B = size-led)
+// cycle across the plan's training days, progressing through four phases that
+// line up with the Hyrox block (deload during the race taper).
+// Exercise selection favours Hyrox carry-over: posterior chain, single-leg
+// strength, lunges, grip and carries. The Hyrox plan itself is untouched.
+// Returns TrainingSession-shaped objects so Today / Training Plan render them
+// with no special-casing.
 
 import type { TrainingSession } from './trainingPlan'
 import type { FitnessLevel, CustomExercise } from './profile'
@@ -16,118 +20,221 @@ export function planWorkoutSlot(planDayIndex: number): number {
   return PLAN_WORKOUT_DAYS.indexOf(planDayIndex)
 }
 
-interface PPLTemplate {
-  key: PPLKey
-  format: string
-  title: string
-  detail: string
-  notes: string
-  exercises: CustomExercise[]
+// ─── Phases ──────────────────────────────────────────────────────────────────
+type Role = 'main' | 'secondary' | 'accessory' | 'finisher'
+type PhaseKey = 'foundation' | 'strength' | 'peak' | 'deload'
+
+interface Rx { warmup: string; sets: string; reps: string; rpe: string; rest: string; tip?: string }
+
+const PHASES: Record<PhaseKey, { label: string; focus: string; rx: Record<Role, Rx> }> = {
+  foundation: {
+    label: 'Foundation',
+    focus: 'Own the movements. Moderate loads, crisp reps, leave 2–3 in the tank.',
+    rx: {
+      main:      { warmup: '2-3', sets: '3', reps: '6-8',   rpe: '7-8', rest: '2-3 min' },
+      secondary: { warmup: '1-2', sets: '3', reps: '8-10',  rpe: '8',   rest: '2 min' },
+      accessory: { warmup: '1',   sets: '3', reps: '12-15', rpe: '8-9', rest: '60-90s' },
+      finisher:  { warmup: '0',   sets: '2', reps: 'AMRAP', rpe: '9',   rest: '60s' },
+    },
+  },
+  strength: {
+    label: 'Strength',
+    focus: 'One heavy top set, then back-off sets. Add a little load each week.',
+    rx: {
+      main:      { warmup: '3-4', sets: '1 + 2', reps: '4-6 then 8', rpe: '8-9', rest: '3 min',
+                   tip: 'Top set of 4-6, then drop ~10% for 2 back-off sets of 8.' },
+      secondary: { warmup: '2',   sets: '3', reps: '6-8',   rpe: '8-9', rest: '2-3 min' },
+      accessory: { warmup: '1',   sets: '3', reps: '10-12', rpe: '9',   rest: '90s' },
+      finisher:  { warmup: '0',   sets: '2', reps: 'AMRAP', rpe: '9-10', rest: '60s' },
+    },
+  },
+  peak: {
+    label: 'Peak',
+    focus: 'Heaviest weeks. Hard top sets and rest-pause finishes on accessories.',
+    rx: {
+      main:      { warmup: '3-4', sets: '2', reps: '3-5',   rpe: '9',   rest: '3-4 min' },
+      secondary: { warmup: '2',   sets: '3', reps: '5-7',   rpe: '9',   rest: '2-3 min' },
+      accessory: { warmup: '1',   sets: '3', reps: '8-12',  rpe: '9-10', rest: '75s',
+                   tip: 'Last set rest-pause: at failure, rest 15s and squeeze out 3-5 more.' },
+      finisher:  { warmup: '0',   sets: '2', reps: 'AMRAP', rpe: '10',  rest: '60s' },
+    },
+  },
+  deload: {
+    label: 'Deload',
+    focus: 'Race taper — keep the habit, drop the fatigue. Light, fast, no grinding.',
+    rx: {
+      main:      { warmup: '2',   sets: '2', reps: '5',     rpe: '6',   rest: '2 min' },
+      secondary: { warmup: '1',   sets: '2', reps: '8',     rpe: '6-7', rest: '2 min' },
+      accessory: { warmup: '0',   sets: '2', reps: '12',    rpe: '7',   rest: '60s' },
+      finisher:  { warmup: '0',   sets: '1', reps: '50% of max', rpe: '6', rest: '60s' },
+    },
+  },
 }
 
-const ex = (name: string, sets: string, reps: string, rest: string): CustomExercise => ({ name, sets, reps, rest })
-
-const PPL: Record<PPLKey, PPLTemplate> = {
-  push: {
-    key: 'push',
-    format: 'Push — Chest / Shoulders / Triceps',
-    title: 'Push Day',
-    detail:
-      '5 min warm-up (band pull-aparts + light press) · ' +
-      'A) Barbell Bench Press — 4 × 6-8 · ' +
-      'B) Standing Overhead Press — 3 × 8 · ' +
-      'C) Incline DB Press — 3 × 10 · ' +
-      'D) Lateral Raises — 3 × 15 · ' +
-      'E) Overhead or Cable Triceps Extension — 3 × 12 · ' +
-      'F) Triceps Dips or Pushdowns — 2 × 15',
-    notes:
-      'Go heavy on the bench and overhead press (A/B) with 2-3 min rest. Chase the pump on C-F with 60-90s rest. Full lockout on every press.',
-    exercises: [
-      ex('Barbell Bench Press', '4', '6-8', '2-3 min'),
-      ex('Standing Overhead Press', '3', '8', '2-3 min'),
-      ex('Incline DB Press', '3', '10', '90s'),
-      ex('Lateral Raise', '3', '15', '60s'),
-      ex('Overhead Cable Triceps Extension', '3', '12', '60s'),
-      ex('Triceps Pushdown', '2', '15', '60s'),
-    ],
-  },
-  pull: {
-    key: 'pull',
-    format: 'Pull — Back / Biceps / Rear Delts',
-    title: 'Pull Day',
-    detail:
-      '5 min warm-up (dead hangs + light rows) · ' +
-      'A) Deadlift or Rack Pull — 4 × 5 · ' +
-      'B) Pull-ups (weighted if able) — 4 × 6-10 · ' +
-      'C) Barbell or DB Row — 3 × 10 · ' +
-      'D) Face Pulls — 3 × 15 · ' +
-      'E) Barbell or DB Curl — 3 × 10 · ' +
-      'F) Hammer Curl — 2 × 12',
-    notes:
-      'Deadlift (A) heavy and crisp — stop the set the moment form breaks. Full stretch at the bottom of every row and pull-up. Strict curls, no swinging.',
-    exercises: [
-      ex('Deadlift', '4', '5', '3 min'),
-      ex('Pull-Up', '4', '6-10', '2 min'),
-      ex('Barbell Row', '3', '10', '90s'),
-      ex('Face Pull', '3', '15', '60s'),
-      ex('Barbell Curl', '3', '10', '60s'),
-      ex('Hammer Curl', '2', '12', '60s'),
-    ],
-  },
-  legs: {
-    key: 'legs',
-    format: 'Legs — Quads / Hamstrings / Calves',
-    title: 'Leg Day',
-    detail:
-      '8 min warm-up (leg swings + bodyweight squats) · ' +
-      'A) Back Squat — 4 × 6-8 · ' +
-      'B) Romanian Deadlift — 3 × 8 · ' +
-      'C) Bulgarian Split Squat — 3 × 10 per leg · ' +
-      'D) Leg Press or Walking Lunges — 3 × 12 · ' +
-      'E) Leg Curl — 3 × 12 · ' +
-      'F) Standing Calf Raise — 4 × 15',
-    notes:
-      'Squat (A) is the priority — 3 min rest, brace hard, drive through the floor. Control the RDL eccentric and feel the hamstring stretch. Split squats will expose imbalances — keep them honest.',
-    exercises: [
-      ex('Back Squat', '4', '6-8', '3 min'),
-      ex('Romanian Deadlift', '3', '8', '2 min'),
-      ex('Bulgarian Split Squat', '3', '10/leg', '90s'),
-      ex('Leg Press', '3', '12', '90s'),
-      ex('Lying Leg Curl', '3', '12', '60s'),
-      ex('Standing Calf Raise', '4', '15', '60s'),
-    ],
-  },
+/** Plan week (1-16) → phase. Deload sits on the Hyrox race taper. */
+function phaseFor(weekNum: number): PhaseKey {
+  const w = ((weekNum - 1) % 16) + 1
+  if (w <= 5) return 'foundation'
+  if (w <= 10) return 'strength'
+  if (w <= 14) return 'peak'
+  return 'deload'
 }
+
+// ─── Sessions ────────────────────────────────────────────────────────────────
+interface Lift { name: string; role: Role; subs: [string, string]; cue: string; reps?: string }
+interface DayTemplate { key: PPLKey; label: string; focus: string; lifts: Lift[] }
+
+const DAYS: DayTemplate[] = [
+  {
+    key: 'push', label: 'Push A', focus: 'Chest & shoulders — strength',
+    lifts: [
+      { name: 'Barbell Bench Press', role: 'main', subs: ['Dumbbell Bench Press', 'Machine Chest Press'],
+        cue: 'Shoulder blades pinned back, feet driving into the floor. Touch low chest, press up and slightly back.' },
+      { name: 'Standing Overhead Press', role: 'secondary', subs: ['Seated Dumbbell Shoulder Press', 'Landmine Press'],
+        cue: 'Squeeze glutes and brace so you don’t lean back. Push your head through once the bar passes your face.' },
+      { name: 'Incline Dumbbell Press', role: 'accessory', subs: ['Incline Machine Press', 'Low-Incline Smith Press'],
+        cue: 'Bench around 30°. Lower slowly until you feel a deep stretch across the upper chest.' },
+      { name: 'Cable Lateral Raise', role: 'accessory', subs: ['Dumbbell Lateral Raise', 'Machine Lateral Raise'],
+        cue: 'Lead with the elbow, not the hand. Stop at shoulder height and control the way down.' },
+      { name: 'Weighted Dip', role: 'accessory', subs: ['Close-Grip Bench Press', 'Bench Dip'],
+        cue: 'Stay fairly upright to bias triceps. Go to about 90° at the elbow — no bouncing at the bottom.' },
+      { name: 'Overhead Cable Triceps Extension', role: 'accessory', subs: ['Dumbbell Overhead Extension', 'EZ-Bar Skullcrusher'],
+        cue: 'Keep elbows pointing forward and let the weight stretch the long head fully before extending.' },
+    ],
+  },
+  {
+    key: 'pull', label: 'Pull A', focus: 'Back thickness, grip & carries — strength',
+    lifts: [
+      { name: 'Bent Over Barbell Row', role: 'main', subs: ['Chest-Supported Dumbbell Row', 'Seated Cable Row'],
+        cue: 'Hinge to about 45°, brace hard and pull the bar to your belly button. No standing up to cheat the rep.' },
+      { name: 'Weighted Pull-Up', role: 'secondary', subs: ['Lat Pulldown', 'Assisted Pull-Up'],
+        cue: 'Start from a dead hang, drive elbows down to your ribs. Chest to the bar if you can.' },
+      { name: 'One-Arm Dumbbell Row', role: 'accessory', subs: ['Single-Arm Cable Row', 'Meadows-Style Landmine Row'],
+        cue: 'Pull the dumbbell toward your hip, not your armpit. Full stretch at the bottom each rep.' },
+      { name: 'Face Pull', role: 'accessory', subs: ['Reverse Pec Deck', 'Band Pull-Apart'],
+        cue: 'Rope to eye level, pull the ends apart and finish with thumbs pointing back. Great for shoulder health.' },
+      { name: 'Barbell Curl', role: 'accessory', subs: ['EZ-Bar Curl', 'Cable Curl'],
+        cue: 'Elbows stay at your sides. Squeeze hard at the top and lower for a full two seconds.' },
+      { name: "Farmer's Walk", role: 'finisher', subs: ['Trap-Bar Carry', 'Dumbbell Suitcase Carry'], reps: '40m',
+        cue: 'Heavy but upright: tall chest, short fast steps. Direct carry-over to the Hyrox farmers carry.' },
+    ],
+  },
+  {
+    key: 'legs', label: 'Legs A', focus: 'Squat strength & hamstrings',
+    lifts: [
+      { name: 'Back Squat', role: 'main', subs: ['Hack Squat', 'Smith Machine Squat'],
+        cue: 'Big breath and brace before each rep. Knees track over toes, hit at least parallel, drive up through mid-foot.' },
+      { name: 'Romanian Deadlift', role: 'secondary', subs: ['Dumbbell Romanian Deadlift', 'Good Morning'],
+        cue: 'Soft knees, push hips back until the hamstrings are loaded. Bar stays against your legs the whole way.' },
+      { name: 'Walking Lunge', role: 'accessory', subs: ['Reverse Lunge', 'Dumbbell Split Squat'], reps: '10-12 / leg',
+        cue: 'Long stride, back knee kisses the floor, torso tall. This builds exactly what the sandbag lunges demand.' },
+      { name: 'Lying Leg Curl', role: 'accessory', subs: ['Seated Leg Curl', 'Nordic Ham Curl'],
+        cue: 'Hips pressed into the pad. Curl fast, lower slow, and don’t let the weight stack touch between reps.' },
+      { name: 'Standing Calf Raise', role: 'accessory', subs: ['Leg Press Calf Raise', 'Single-Leg Calf Raise'],
+        cue: 'Pause one second in the deep stretch at the bottom, then rise all the way onto your big toe.' },
+      { name: 'Hanging Leg Raise', role: 'finisher', subs: ['Hanging Knee Raise', 'Reverse Crunch'],
+        cue: 'Curl your pelvis up rather than just swinging the legs. Slow and controlled on the way down.' },
+    ],
+  },
+  {
+    key: 'push', label: 'Push B', focus: 'Upper chest & delts — size',
+    lifts: [
+      { name: 'Incline Barbell Bench Press', role: 'main', subs: ['Incline Dumbbell Press', 'Incline Smith Press'],
+        cue: 'Low incline (about 30°). Bar touches just under the collarbone; keep the wrists stacked over elbows.' },
+      { name: 'Seated Dumbbell Shoulder Press', role: 'secondary', subs: ['Machine Shoulder Press', 'Arnold Press'],
+        cue: 'Back against the pad, lower until the dumbbells are about ear height, press up without clanging them.' },
+      { name: 'Cable Crossover', role: 'accessory', subs: ['Pec Deck', 'Dumbbell Fly'],
+        cue: 'Slight bend in the elbows, hug a big tree. Pause and squeeze where the hands meet.' },
+      { name: 'Seated Dumbbell Lateral Raise', role: 'accessory', subs: ['Cable Lateral Raise', 'Machine Lateral Raise'],
+        cue: 'Sit tall so you can’t swing. Raise out to the side, pinkies slightly up, and pause at the top.' },
+      { name: 'Triceps Pushdown', role: 'accessory', subs: ['Rope Pushdown', 'Close-Grip Push-Up'],
+        cue: 'Pin your elbows, push all the way down and flex the triceps for a beat before letting it rise.' },
+      { name: 'Push-Up', role: 'finisher', subs: ['Deficit Push-Up', 'Kneeling Push-Up'],
+        cue: 'Rigid plank, chest to the floor every rep. Builds the pressing endurance burpees and wall balls need.' },
+    ],
+  },
+  {
+    key: 'pull', label: 'Pull B', focus: 'Lats, posterior chain & arms — size',
+    lifts: [
+      { name: 'Trap-Bar Deadlift', role: 'main', subs: ['Conventional Deadlift', 'Rack Pull'],
+        cue: 'Stand in the middle, push the floor away and lock out with glutes. Powers your sled push and pull.' },
+      { name: 'Lat Pulldown', role: 'secondary', subs: ['Pull-Up', 'Machine Pulldown'],
+        cue: 'Lean back slightly, pull to the top of the chest and think “elbows into back pockets”.' },
+      { name: 'Seated Cable Row', role: 'accessory', subs: ['Chest-Supported Machine Row', 'T-Bar Row'],
+        cue: 'Let the shoulders stretch forward, then row and squeeze the shoulder blades together. Torso stays still.' },
+      { name: 'Rear Delt Fly', role: 'accessory', subs: ['Reverse Pec Deck', 'Cable Rear Delt Fly'],
+        cue: 'Light weight, perfect form. Sweep the arms wide, not back, and keep the traps relaxed.' },
+      { name: 'Hammer Curl', role: 'accessory', subs: ['Rope Cable Curl', 'Cross-Body Dumbbell Curl'],
+        cue: 'Neutral grip, no swinging. Hits the forearms too — good for grip-heavy stations.' },
+      { name: 'Dead Hang', role: 'finisher', subs: ['Plate Pinch Hold', 'Towel Hang'], reps: 'max time',
+        cue: 'Hang from the bar with straight arms as long as you can. Grip endurance for farmers, sled and wall balls.' },
+    ],
+  },
+  {
+    key: 'legs', label: 'Legs B', focus: 'Quads, glutes & single-leg — size',
+    lifts: [
+      { name: 'Front Squat', role: 'main', subs: ['Goblet Squat', 'Leg Press'],
+        cue: 'Elbows high, chest up, sit straight down between your heels. Stay upright — same position as a wall ball.' },
+      { name: 'Bulgarian Split Squat', role: 'secondary', subs: ['Dumbbell Step-Up', 'Reverse Lunge'], reps: '8-10 / leg',
+        cue: 'Rear foot on a bench, most of the weight in the front leg. Drop the back knee straight down.' },
+      { name: 'Barbell Hip Thrust', role: 'accessory', subs: ['Glute Bridge', 'Cable Pull-Through'],
+        cue: 'Upper back on the bench, chin tucked. Drive through the heels and hold the squeeze for a second at the top.' },
+      { name: 'Leg Extension', role: 'accessory', subs: ['Sissy Squat', 'Reverse Sled Drag'],
+        cue: 'Point the toes up, kick to full lockout and hold, then lower slowly. Builds knee-friendly quad strength.' },
+      { name: 'Seated Calf Raise', role: 'accessory', subs: ['Standing Calf Raise', 'Leg Press Calf Raise'],
+        cue: 'Full range: deep stretch, full squeeze. Calves take a beating on the 8 km — make them bulletproof.' },
+      { name: 'Ab Wheel Rollout', role: 'finisher', subs: ['Plank', 'Dead Bug'],
+        cue: 'Squeeze glutes and keep the ribs down. Roll only as far as you can without your lower back sagging.' },
+    ],
+  },
+]
 
 const LOAD_GUIDANCE: Record<FitnessLevel, string> = {
-  beginner:     'Beginner: start light and own the technique. 2-3 working sets per lift, stop 3 reps short of failure.',
-  intermediate: 'Intermediate: moderate loads. Take the last set of each lift to within 1-2 reps of failure.',
-  advanced:     'Advanced: push heavy on the main lifts (A/B). Final 1-2 sets to failure with clean form. Add weight when you clear the top of the rep range.',
-  elite:        'Elite: heavy compounds, progressive overload every week. Add a drop-set on the final accessory. Superset C-F to save time if needed.',
+  beginner:     'Beginner: use the lower end of each rep range and keep the RPE a point lower. Technique first.',
+  intermediate: 'Intermediate: run it as written. Add weight once you hit the top of a rep range on every set.',
+  advanced:     'Advanced: run it as written and push the top sets. Add load weekly while reps and form hold.',
+  elite:        'Elite: as written, plus an extra back-off set on the main lift in the Strength and Peak phases.',
 }
 
 /**
- * Build a strength session for a given plan week + workout slot.
- * The PPL cycle runs continuously across the whole plan so no muscle group
- * is consistently under-trained (Wk1: P P L P L · Wk2: L P P L P · …).
+ * Build the PPL session for a plan week + workout slot. The six sessions
+ * (Push A, Pull A, Legs A, Push B, Pull B, Legs B) run continuously across
+ * the plan's training days, so every session comes round evenly.
  */
 export function getStrengthSession(
   weekNum: number,
   slot: number,
   fitness: FitnessLevel,
 ): TrainingSession {
-  const cycle: PPLKey[] = ['push', 'pull', 'legs']
   const globalIndex = (weekNum - 1) * 5 + Math.max(0, slot)
-  const t = PPL[cycle[globalIndex % 3]]
+  const day = DAYS[globalIndex % DAYS.length]
+  const phaseKey = phaseFor(weekNum)
+  const phase = PHASES[phaseKey]
+
+  const exercises: CustomExercise[] = day.lifts.map(l => {
+    const rx = phase.rx[l.role]
+    const reps = l.reps ?? rx.reps
+    return {
+      name: l.name,
+      warmup: rx.warmup,
+      sets: rx.sets,
+      reps,
+      rpe: rx.rpe,
+      rest: rx.rest,
+      subs: [...l.subs],
+      notes: rx.tip ? `${l.cue} ${rx.tip}` : l.cue,
+    }
+  })
+
   return {
     type: 'strength',
     workoutType: 'power',
-    format: t.format,
-    title: t.title,
-    duration: '50-60 min',
-    detail: t.detail,
-    notes: `${t.notes}\n\n${LOAD_GUIDANCE[fitness]}`,
+    format: `Hybrid PPL · ${phase.label} phase`,
+    title: `${day.label} — ${day.focus}`,
+    duration: phaseKey === 'deload' ? '35-45 min' : '55-70 min',
+    detail: exercises.map(e => `${e.name}: ${e.sets} × ${e.reps} @ RPE ${e.rpe}`).join('\n'),
+    notes: `${phase.focus}\n\n${LOAD_GUIDANCE[fitness]}`,
     stations: [],
-    exercises: t.exercises,
+    exercises,
   }
 }

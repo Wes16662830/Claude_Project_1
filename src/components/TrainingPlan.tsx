@@ -174,7 +174,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
         <div style={{ background: '#e8962a15', border: '1px solid #e8962a55', borderRadius: 12, padding: '14px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
           <span style={{ fontSize: 18 }}>🏋️</span>
           <div style={{ fontSize: 13, color: '#e8962a', lineHeight: 1.5 }}>
-            <b>Strength (PPL) mode</b> — workout days show Push / Pull / Legs gym sessions instead of Hyrox work. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
+            <b>PPL mode (Hybrid PPL)</b> — workout days show Push / Pull / Legs gym sessions instead of Hyrox work: Foundation wks 1–5, Strength 6–10, Peak 11–14, Deload 15–16. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
           </div>
         </div>
       )}

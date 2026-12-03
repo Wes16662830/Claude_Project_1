@@ -69,6 +69,7 @@ const PHRASES: [RegExp, string][] = [
   [/\bmeadows row\b/g, ' one arm dumbbell row '],
   [/\bsis+y\b/g, ' sissy '],
   [/\bparital\b/g, ' partial '],
+  [/\b(dead|towel|bar)\s*hangs?\b/g, ' deadhang '],          // no DB entry → video fallback
   [/\bv[\s-]*ups?\b/g, ' jackknife situp '],
   [/\bknees? to chest\b/g, ' exercise ball pull in '],
   [/\bpreacher\b(?!\s*curl)/g, ' preacher curl '],
@@ -173,6 +174,11 @@ const CANON: Record<string, string> = {
   'sissy squat': 'Weighted Sissy Squat',
   'calf raise': 'Standing Calf Raises',
   'bar squat': 'Barbell Squat',
+  'standing overhead press': 'Standing Military Press',
+  'machine pulldown': 'Wide-Grip Lat Pulldown',
+  'trap bar carry': "Farmer's Walk",
+  'suitcase carry': "Farmer's Walk",
+  'dumbbell suitcase carry': "Farmer's Walk",
   'reverse smith': 'Smith Machine Bench Press',
 }
 
@@ -214,7 +220,7 @@ export function findExercise(name: string, db: ExIndex, bias?: DayBias): ExDbEnt
   const wantsStretch = /stretch/i.test(name) && !q.some(t => MOVES.has(t))
 
   // Canonical pick: exact phrase, or phrase once equipment-less words are dropped
-  const canon = CANON[q.join(' ')] ?? CANON[q.filter(t => !['machine', 'seated', 'standing', 'weighted', 'walking'].includes(t)).join(' ')]
+  const canon = CANON[q.join(' ')] ?? CANON[q.filter(t => !['machine', 'weighted'].includes(t)).join(' ')]
   if (canon) { const hit = db.byName.get(canon.toLowerCase()); if (hit) return hit }
 
   const qSet = new Set(q)
