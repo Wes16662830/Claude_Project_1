@@ -1,4 +1,4 @@
-import type { StationId } from './profile'
+import type { StationId, CustomExercise } from './profile'
 
 export type SessionType = 'run' | 'strength' | 'compromised' | 'sim' | 'rest'
 export type Phase = 'aerobic' | 'build' | 'peak' | 'race'
@@ -15,6 +15,7 @@ export interface TrainingSession {
   soloNotes?: string
   optional?: boolean         // renders with OPTIONAL badge — user can skip
   stations?: StationId[]
+  exercises?: CustomExercise[]  // structured list → tappable exercise cards with pictures
 }
 
 export interface TrainingDay {

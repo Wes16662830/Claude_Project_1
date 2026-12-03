@@ -13,6 +13,7 @@ import { getStrengthSession, planWorkoutSlot } from '../data/strengthPlan'
 import { customDayForSlot, customSessionFromDay } from '../data/customProgram'
 import { fmtTime } from '../data/raceData'
 import NoteBox from './NoteBox'
+import { ExerciseList } from './ExerciseSheet'
 
 const ALL_STATIONS: StationId[] = [
   'skierg', 'sled_push', 'sled_pull', 'bbj', 'row', 'farmers', 's_lunges', 'wall_balls',
@@ -178,16 +179,16 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
 
       {customMode && (
         <div style={{ background: '#e8962a15', border: '1px solid #e8962a55', borderRadius: 12, padding: '14px 18px', marginBottom: 16, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 18 }}>📋</span>
+          <span style={{ fontSize: 18 }}>💪</span>
           <div style={{ fontSize: 13, color: '#e8962a', lineHeight: 1.5 }}>
-            <b>Custom Program mode</b> — workout days show "{profile.customProgram?.name}" cycling across your training days. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
+            <b>Gym Program mode</b> — workout days show "{profile.customProgram?.name}" cycling across your training days. Rest days and race day are unchanged. Switch back in Settings → Workout Mode.
           </div>
         </div>
       )}
 
       {workoutMode === 'custom' && !profile.customProgram && (
         <div style={{ background: '#1a1400', border: '1px solid #e8962a44', borderRadius: 12, padding: '14px 18px', marginBottom: 16, fontSize: 13, color: '#e8962a', lineHeight: 1.5 }}>
-          Custom Program mode is on but no program is set up — add one in <b>Settings → Custom Program</b>. Showing the Hyrox plan for now.
+          Gym Program mode is on but no program is set up — import or add one in <b>Settings → Gym Programs</b>. Showing the Hyrox plan for now.
         </div>
       )}
 
@@ -486,7 +487,9 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
                       {/* Title */}
                       <div style={{ fontSize: 14, fontWeight: 600, color: '#f0ede8', marginBottom: 4, lineHeight: 1.3 }}>{s.title}</div>
                       {s.duration && <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>{s.duration}</div>}
-                      {s.detail && <div style={{ fontSize: 12, color: '#aaa', lineHeight: 1.6, marginBottom: 6 }}>{s.detail}</div>}
+                      {s.exercises?.length
+                        ? <div style={{ marginBottom: 6 }}><ExerciseList exercises={s.exercises} compact /></div>
+                        : s.detail && <div style={{ fontSize: 12, color: '#aaa', lineHeight: 1.6, marginBottom: 6, whiteSpace: 'pre-line' }}>{s.detail}</div>}
 
                       {/* Equipment subs */}
                       {subs.length > 0 && (

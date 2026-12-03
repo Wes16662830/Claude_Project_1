@@ -317,6 +317,10 @@ export interface CustomExercise {
   reps: string
   rest?: string
   notes?: string
+  warmup?: string   // warm-up sets
+  load?: string
+  rpe?: string
+  subs?: string[]   // substitution options
 }
 export interface CustomDay {
   name: string
@@ -346,7 +350,8 @@ export interface Profile {
   restDays: number[]           // day indexes (0=Mon … 6=Sun) the user wants as rest, e.g. [2,4]
   workoutMode: 'hyrox' | 'strength' | 'custom'   // global default workout style
   dayModeOverrides: Record<string, 'hyrox' | 'strength' | 'custom'>  // per-session overrides keyed by sessionId
-  customProgram: CustomProgram | null  // user-entered program (private to this device)
+  customProgram: CustomProgram | null  // active user program (private to this device)
+  programLibrary?: CustomProgram[]     // saved/imported programs to switch between
   customLoads: StationLoads | null  // null = use division defaults
 }
 
@@ -370,6 +375,7 @@ export const DEFAULT_PROFILE: Profile = {
   dayModeOverrides: {},
   customLoads: null,
   customProgram: null,
+  programLibrary: [],
 }
 
 // ---------------------------------------------------------------------------

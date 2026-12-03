@@ -4,7 +4,7 @@
 // UI can render them with no special-casing.
 
 import type { TrainingSession } from './trainingPlan'
-import type { FitnessLevel } from './profile'
+import type { FitnessLevel, CustomExercise } from './profile'
 
 export type PPLKey = 'push' | 'pull' | 'legs'
 
@@ -22,7 +22,10 @@ interface PPLTemplate {
   title: string
   detail: string
   notes: string
+  exercises: CustomExercise[]
 }
+
+const ex = (name: string, sets: string, reps: string, rest: string): CustomExercise => ({ name, sets, reps, rest })
 
 const PPL: Record<PPLKey, PPLTemplate> = {
   push: {
@@ -39,6 +42,14 @@ const PPL: Record<PPLKey, PPLTemplate> = {
       'F) Triceps Dips or Pushdowns — 2 × 15',
     notes:
       'Go heavy on the bench and overhead press (A/B) with 2-3 min rest. Chase the pump on C-F with 60-90s rest. Full lockout on every press.',
+    exercises: [
+      ex('Barbell Bench Press', '4', '6-8', '2-3 min'),
+      ex('Standing Overhead Press', '3', '8', '2-3 min'),
+      ex('Incline DB Press', '3', '10', '90s'),
+      ex('Lateral Raise', '3', '15', '60s'),
+      ex('Overhead Cable Triceps Extension', '3', '12', '60s'),
+      ex('Triceps Pushdown', '2', '15', '60s'),
+    ],
   },
   pull: {
     key: 'pull',
@@ -54,6 +65,14 @@ const PPL: Record<PPLKey, PPLTemplate> = {
       'F) Hammer Curl — 2 × 12',
     notes:
       'Deadlift (A) heavy and crisp — stop the set the moment form breaks. Full stretch at the bottom of every row and pull-up. Strict curls, no swinging.',
+    exercises: [
+      ex('Deadlift', '4', '5', '3 min'),
+      ex('Pull-Up', '4', '6-10', '2 min'),
+      ex('Barbell Row', '3', '10', '90s'),
+      ex('Face Pull', '3', '15', '60s'),
+      ex('Barbell Curl', '3', '10', '60s'),
+      ex('Hammer Curl', '2', '12', '60s'),
+    ],
   },
   legs: {
     key: 'legs',
@@ -69,6 +88,14 @@ const PPL: Record<PPLKey, PPLTemplate> = {
       'F) Standing Calf Raise — 4 × 15',
     notes:
       'Squat (A) is the priority — 3 min rest, brace hard, drive through the floor. Control the RDL eccentric and feel the hamstring stretch. Split squats will expose imbalances — keep them honest.',
+    exercises: [
+      ex('Back Squat', '4', '6-8', '3 min'),
+      ex('Romanian Deadlift', '3', '8', '2 min'),
+      ex('Bulgarian Split Squat', '3', '10/leg', '90s'),
+      ex('Leg Press', '3', '12', '90s'),
+      ex('Lying Leg Curl', '3', '12', '60s'),
+      ex('Standing Calf Raise', '4', '15', '60s'),
+    ],
   },
 }
 
@@ -101,5 +128,6 @@ export function getStrengthSession(
     detail: t.detail,
     notes: `${t.notes}\n\n${LOAD_GUIDANCE[fitness]}`,
     stations: [],
+    exercises: t.exercises,
   }
 }

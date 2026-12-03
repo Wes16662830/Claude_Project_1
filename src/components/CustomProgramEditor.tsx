@@ -18,11 +18,6 @@ const smallBtn: CSSProperties = {
   padding: '6px 12px', color: '#aaa', fontSize: 12, cursor: 'pointer',
 }
 
-interface Props {
-  profile: Profile
-  onSetCustomProgram: (program: CustomProgram | null) => void
-}
-
 // Paste-to-import: user pastes their own program text; it parses into days,
 // keeping every detail verbatim. Content stays on the device.
 function ImportBox({ onImport, label }: { onImport: (text: string) => void; label: string }) {
@@ -121,15 +116,16 @@ function ExportBox({ program }: { program: CustomProgram }) {
   )
 }
 
-export default function CustomProgramEditor({ profile, onSetCustomProgram }: Props) {
+function ActiveProgramEditor({ profile, onSetCustomProgram }: { profile: Profile; onSetCustomProgram: (program: CustomProgram | null) => void }) {
   const program = profile.customProgram
+  const [openDay, setOpenDay] = useState<number | null>(null)
 
   const commit = (p: CustomProgram) => onSetCustomProgram(p)
 
   if (!program) {
     return (
       <div style={card}>
-        <div style={sectionTitle}>Custom Program</div>
+        <div style={sectionTitle}>Build or paste a program</div>
         <div style={{ fontSize: 12, color: '#666', marginBottom: 16, lineHeight: 1.6 }}>
           Load your own program (e.g. an Upper/Lower split). It saves only on this device — nothing is uploaded or shared.
           The fastest way is to <b style={{ color: '#4a9fd4' }}>paste it from your own copy</b>. Once added, select <b style={{ color: '#e8962a' }}>Custom Program</b> in Workout Mode and it cycles across your training days.
@@ -181,7 +177,7 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram }: Pro
   return (
     <div style={card}>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6, flexWrap: 'wrap', gap: 8 }}>
-        <div style={sectionTitle}>Custom Program</div>
+        <div style={sectionTitle}>Active program</div>
         <button
           onClick={() => { if (confirm('Delete this custom program? This cannot be undone.')) onSetCustomProgram(null) }}
           style={{ ...smallBtn, borderColor: '#d63b2f55', color: '#d63b2f' }}
@@ -204,18 +200,24 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram }: Pro
       <input style={{ ...input, width: '100%', marginTop: 6, marginBottom: 18 }} value={program.name} onChange={e => setName(e.target.value)} placeholder="e.g. Upper / Lower" />
 
       {program.days.map((day, di) => (
-        <div key={di} style={{ border: '1px solid #1e1e1e', borderRadius: 10, padding: '14px', marginBottom: 14, background: '#0d0d0d' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
+        <div key={di} style={{ border: '1px solid #1e1e1e', borderRadius: 10, padding: openDay === di ? '14px' : '8px 10px', marginBottom: 8, background: '#0d0d0d' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: openDay === di ? 12 : 0 }}>
+            <button
+              onClick={() => setOpenDay(openDay === di ? null : di)}
+              aria-label={openDay === di ? 'Collapse day' : 'Expand day'}
+              style={{ background: 'none', border: 'none', color: '#777', cursor: 'pointer', fontSize: 12, padding: '0 2px', transform: openDay === di ? 'rotate(90deg)' : 'none' }}
+            >▶</button>
             <input
               style={{ ...input, flex: 1, fontWeight: 700, color: '#e8962a' }}
               value={day.name}
               onChange={e => setDay(di, { ...day, name: e.target.value })}
               placeholder="Day name (e.g. Upper A)"
             />
-            <button onClick={() => removeDay(di)} style={{ ...smallBtn, borderColor: '#d63b2f44', color: '#d63b2f' }}>✕ Day</button>
+            {openDay !== di && <span style={{ fontSize: 11, color: '#555', flexShrink: 0 }}>{day.raw !== undefined ? 'text' : `${day.exercises.length} ex`}</span>}
+            <button onClick={() => removeDay(di)} style={{ ...smallBtn, borderColor: '#d63b2f44', color: '#d63b2f' }}>✕</button>
           </div>
 
-          {day.raw !== undefined ? (
+          {openDay === di && (day.raw !== undefined ? (
             // Imported / free-text day — editable block, keeps all detail verbatim
             <textarea
               value={day.raw}
@@ -251,7 +253,7 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram }: Pro
 
               <button onClick={() => addExercise(di)} style={{ ...smallBtn, marginTop: 4 }}>+ Exercise</button>
             </>
-          )}
+          ))}
         </div>
       ))}
 
@@ -263,5 +265,121 @@ export default function CustomProgramEditor({ profile, onSetCustomProgram }: Pro
         }} />
       </div>
     </div>
+  )
+}
+
+interface Props {
+  profile: Profile
+  onSetCustomProgram: (program: CustomProgram | null) => void
+  onSetProgramLibrary: (library: CustomProgram[], active?: CustomProgram | null) => void
+}
+
+// Gym Programs: import spreadsheets (parsed on this device), keep a library of
+// programs, pick the active one, and edit it below.
+export default function CustomProgramEditor({ profile, onSetCustomProgram, onSetProgramLibrary }: Props) {
+  const library = profile.programLibrary ?? []
+  const active = profile.customProgram
+  const [busy, setBusy] = useState(false)
+  const [status, setStatus] = useState('')
+
+  // Edits to the active program also update its saved copy in the library
+  const setActive = (p: CustomProgram | null) => {
+    if (!p) { onSetCustomProgram(null); return }
+    const idx = active ? library.findIndex(l => l.name === active.name) : -1
+    if (idx >= 0) { const lib = library.slice(); lib[idx] = p; onSetProgramLibrary(lib, p) }
+    else onSetCustomProgram(p)
+  }
+
+  const onFiles = async (files: File[]) => {
+    if (!files.length) return
+    setBusy(true); setStatus('')
+    try {
+      const { importWorkbookFile } = await import('../data/workbookImport')
+      const imported: CustomProgram[] = []
+      for (const f of files) {
+        const p = await importWorkbookFile(f)
+        if (p.days.length) imported.push(p)
+      }
+      if (!imported.length) { setStatus('No program days found in that file.'); return }
+      const names = new Set(imported.map(p => p.name))
+      const lib = [...library.filter(l => !names.has(l.name)), ...imported]
+      const refreshActive = active && names.has(active.name) ? imported.find(p => p.name === active.name)! : undefined
+      onSetProgramLibrary(lib, refreshActive ?? (active ? undefined : imported[0]))
+      setStatus(`Imported ${imported.map(p => `${p.name} (${p.days.length} days)`).join(', ')}`)
+    } catch {
+      setStatus('That file couldn’t be read — make sure it’s an .xlsx spreadsheet.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const inLibrary = active ? library.some(l => l.name === active.name) : true
+
+  return (
+    <>
+      <div style={card}>
+        <div style={sectionTitle}>Gym Programs</div>
+        <div style={{ fontSize: 12, color: '#666', marginBottom: 14, lineHeight: 1.6 }}>
+          Import program spreadsheets you own (.xlsx — e.g. a 4x / 5x / 6x PPL). They’re read on this device only — nothing is uploaded.
+          Pick one, then choose <b style={{ color: '#e8962a' }}>Gym Program</b> in Workout Mode (or 💪 Gym on the Today tab).
+        </div>
+
+        <label style={{ ...smallBtn, display: 'inline-block', borderColor: '#2a8c5a', color: '#2a8c5a', opacity: busy ? 0.6 : 1 }}>
+          {busy ? 'Importing…' : '📂 Import spreadsheet(s)'}
+          <input
+            type="file" multiple disabled={busy}
+            accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            onChange={e => {
+              // Copy first: clearing the input empties its live FileList
+              const picked = Array.from(e.target.files ?? [])
+              e.target.value = ''
+              onFiles(picked)
+            }}
+            style={{ display: 'none' }}
+          />
+        </label>
+        {status && <div style={{ fontSize: 12, color: status.startsWith('Imported') ? '#2a8c5a' : '#d63b2f', marginTop: 10, lineHeight: 1.5 }}>{status}</div>}
+
+        {library.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
+            {library.map(p => {
+              const isActive = active?.name === p.name
+              const exCount = p.days.reduce((n, d) => n + d.exercises.length, 0)
+              return (
+                <div key={p.name} style={{
+                  display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10,
+                  background: isActive ? '#e8962a14' : '#0d0d0d', border: `1px solid ${isActive ? '#e8962a66' : '#1e1e1e'}`,
+                }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: 13, fontWeight: 700, color: isActive ? '#e8962a' : '#f0ede8' }}>{p.name}</div>
+                    <div style={{ fontSize: 11, color: '#666' }}>{p.days.length} days{exCount ? ` · ${exCount} exercises` : ''}</div>
+                  </div>
+                  {isActive
+                    ? <span style={{ fontSize: 10, fontWeight: 800, color: '#e8962a', letterSpacing: '0.6px' }}>ACTIVE</span>
+                    : <button onClick={() => onSetProgramLibrary(library, p)} style={{ ...smallBtn, borderColor: '#e8962a66', color: '#e8962a' }}>Use</button>}
+                  <button
+                    onClick={() => {
+                      if (!confirm(`Remove “${p.name}” from this device?`)) return
+                      const lib = library.filter(l => l !== p)
+                      onSetProgramLibrary(lib, isActive ? (lib[0] ?? null) : undefined)
+                    }}
+                    aria-label={`Remove ${p.name}`}
+                    style={{ ...smallBtn, borderColor: '#d63b2f44', color: '#d63b2f' }}
+                  >✕</button>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {active && !inLibrary && (
+          <button onClick={() => onSetProgramLibrary([...library, active], active)} style={{ ...smallBtn, marginTop: 12 }}>
+            + Save “{active.name}” to library
+          </button>
+        )}
+      </div>
+
+      <ActiveProgramEditor profile={profile} onSetCustomProgram={setActive} />
+    </>
   )
 }

@@ -14,8 +14,10 @@ export function customDayForSlot(program: CustomProgram, weekNum: number, slot: 
 }
 
 export function customSessionFromDay(program: CustomProgram, day: CustomDay): TrainingSession {
-  const detail = (day.raw !== undefined && day.raw.trim())
-    ? day.raw.trim()
+  const isRaw = day.raw !== undefined && !!day.raw.trim()
+  const exercises = isRaw ? [] : day.exercises.filter(e => e.name.trim())
+  const detail = isRaw
+    ? (day.raw ?? "").trim()
     : day.exercises.length
     ? day.exercises.map(e => {
         const sr = [e.sets, e.reps].filter(Boolean).join(' × ')
@@ -33,6 +35,7 @@ export function customSessionFromDay(program: CustomProgram, day: CustomDay): Tr
     detail,
     notes: '',
     stations: [],
+    exercises: exercises.length ? exercises : undefined,
   }
 }
 

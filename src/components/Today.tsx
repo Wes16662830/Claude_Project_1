@@ -5,6 +5,7 @@ import { type Profile, weeksUntilRace, mapCalendarDayToPlanDay, resolveWorkoutMo
 import { getStrengthSession, planWorkoutSlot } from '../data/strengthPlan'
 import { customDayForSlot, customSessionFromDay } from '../data/customProgram'
 import NoteBox from './NoteBox'
+import { ExerciseList } from './ExerciseSheet'
 
 // ─── Beep + vibrate on phase changes ────────────────────────────────────────
 
@@ -141,8 +142,8 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
     <div style={{ display: 'flex', gap: 6, background: '#111', border: '1px solid #1e1e1e', borderRadius: 12, padding: 6 }}>
       {([
         { id: 'hyrox',    label: '🏃 Hyrox' },
-        { id: 'strength', label: '🏋️ Strength' },
-        { id: 'custom',   label: '📋 Custom' },
+        { id: 'strength', label: '🏋️ PPL' },
+        { id: 'custom',   label: '💪 Gym' },
       ] as const).map(({ id, label }) => {
         const sel = mode === id
         return (
@@ -507,7 +508,7 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
 
       {mode === 'custom' && isWorkoutDay && !customDay && (
         <div style={{ background: '#1a1400', border: '1px solid #e8962a44', borderRadius: 10, padding: '10px 14px', fontSize: 12, color: '#e8962a', lineHeight: 1.5 }}>
-          No custom program set up yet — add one in <b>Settings → Custom Program</b>. Showing the Hyrox session for now.
+          No gym program set up yet — import or add one in <b>Settings → Gym Programs</b>. Showing the Hyrox session for now.
         </div>
       )}
 
@@ -536,7 +537,7 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
                 Week {pos.weekNum} — {PHASE_LABEL[week.phase] ?? week.phase}
               </div>
               <div style={{ fontSize: 12, color: '#777' }}>{DAY_NAMES[pos.calendarDay]}</div>
-              <div style={{ fontSize: 11, color: '#555', fontStyle: 'italic' }}>{week.title}</div>
+              {!useStrength && !useCustom && <div style={{ fontSize: 11, color: '#555', fontStyle: 'italic' }}>{week.title}</div>}
               <div style={{ marginLeft: 'auto', display: 'flex', gap: 6, alignItems: 'center' }}>
                 {profile.raceDate && (() => {
                   const w = weeksUntilRace(profile.raceDate)
@@ -571,7 +572,12 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
           {/* Workout detail — always visible */}
           {(session.detail || notesText) && (
             <div style={{ background: '#111', border: '1px solid #1e1e1e', borderRadius: 12, padding: '16px' }}>
-              {session.detail && (
+              {session.exercises?.length ? (
+                <div style={{ marginBottom: notesText ? 12 : 0 }}>
+                  <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>Tap an exercise for pictures & how-to</div>
+                  <ExerciseList exercises={session.exercises} />
+                </div>
+              ) : session.detail && (
                 <div style={{ fontSize: 14, color: '#bbb', lineHeight: 1.8, marginBottom: notesText ? 12 : 0, whiteSpace: 'pre-line' }}>{session.detail}</div>
               )}
               {notesText && (

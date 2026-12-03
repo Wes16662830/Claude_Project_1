@@ -74,9 +74,10 @@ interface Props {
   profile: Profile
   setProfile: (p: Profile) => void
   onSetCustomProgram: (program: Profile['customProgram']) => void
+  onSetProgramLibrary: (library: NonNullable<Profile['programLibrary']>, active?: Profile['customProgram']) => void
 }
 
-export default function Settings({ profile, setProfile, onSetCustomProgram }: Props) {
+export default function Settings({ profile, setProfile, onSetCustomProgram, onSetProgramLibrary }: Props) {
   const update = (patch: Partial<Profile>) => setProfile({ ...profile, ...patch })
   const division = getDivision(profile.division)
 
@@ -166,7 +167,7 @@ export default function Settings({ profile, setProfile, onSetCustomProgram }: Pr
           {([
             { id: 'hyrox',    emoji: '🏃', label: 'Hyrox Hybrid', desc: 'The 16-week race plan — runs, stations, compromised bricks and sims.' },
             { id: 'strength', emoji: '🏋️', label: 'Strength (PPL)', desc: 'Full gym sessions on a Push / Pull / Legs split. Pure lifting, no Hyrox stations.' },
-            { id: 'custom',   emoji: '📋', label: 'Custom Program', desc: 'Your own program — enter it below and it cycles across your training days.' },
+            { id: 'custom',   emoji: '💪', label: 'Gym Program', desc: 'Your imported/own gym program (e.g. a PPL spreadsheet) — set it up below.' },
           ] as const).map(({ id, emoji, label, desc }) => {
             const sel = (profile.workoutMode ?? 'hyrox') === id
             return (
@@ -190,7 +191,7 @@ export default function Settings({ profile, setProfile, onSetCustomProgram }: Pr
       </div>
 
       {/* Custom program editor */}
-      <CustomProgramEditor profile={profile} onSetCustomProgram={onSetCustomProgram} />
+      <CustomProgramEditor profile={profile} onSetCustomProgram={onSetCustomProgram} onSetProgramLibrary={onSetProgramLibrary} />
 
       {/* Races & targets */}
       <div style={card}>

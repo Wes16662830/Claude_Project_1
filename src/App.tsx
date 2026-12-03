@@ -75,6 +75,14 @@ export default function App() {
     })
   }
 
+  const setProgramLibrary = (library: NonNullable<Profile['programLibrary']>, active?: Profile['customProgram']) => {
+    setProfileState(prev => {
+      const p = { ...prev, programLibrary: library, ...(active !== undefined ? { customProgram: active } : {}) }
+      saveProfile(p)
+      return p
+    })
+  }
+
   const setCustomProgram = (program: Profile['customProgram']) => {
     setProfileState(prev => {
       const p = { ...prev, customProgram: program }
@@ -125,7 +133,7 @@ export default function App() {
         {tab === 'notes'     && <Notes notes={notes} onSetNote={setNote} />}
         {tab === 'analysis'  && <SplitAnalysis profile={profile} />}
         {tab === 'partner'   && <Partner profile={profile} completed={completed} partner={partner} onSetPartner={setPartner} />}
-        {tab === 'settings'  && <Settings profile={profile} setProfile={setProfile} onSetCustomProgram={setCustomProgram} />}
+        {tab === 'settings'  && <Settings profile={profile} setProfile={setProfile} onSetCustomProgram={setCustomProgram} onSetProgramLibrary={setProgramLibrary} />}
       </main>
     </div>
   )
