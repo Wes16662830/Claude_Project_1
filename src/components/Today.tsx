@@ -87,10 +87,14 @@ function getPlanPos(
   if (!startDate) return null
   const [y, mo, d] = startDate.split('-').map(Number)
   const start = new Date(y, mo - 1, d)
+  // Snap the start to the Monday of its week so plan days always line up with
+  // the real calendar — even if planStartDate wasn't saved exactly on a Monday.
+  const startDow = (start.getDay() + 6) % 7           // 0 = Mon … 6 = Sun
+  const startMonday = new Date(start.getTime() - startDow * 86400000)
   const today = new Date(); today.setHours(0, 0, 0, 0)
-  const diff = Math.floor((today.getTime() - start.getTime()) / 86400000)
+  const diff = Math.floor((today.getTime() - startMonday.getTime()) / 86400000)
   if (diff < 0 || diff >= 112) return null
-  const calendarDay = diff % 7
+  const calendarDay = (today.getDay() + 6) % 7        // today's real weekday, 0 = Mon
   return {
     weekNum: Math.floor(diff / 7) + 1,
     calendarDay,

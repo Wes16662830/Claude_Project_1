@@ -82,13 +82,15 @@ interface Props {
 }
 
 export default function TrainingPlan({ profile, completed, onToggleComplete, notes, onSetNote }: Props) {
-  // Compute current plan week from dates
+  // Compute current plan week from dates (weeks aligned to the real Monday)
   const currentWeekNum = (() => {
     if (!profile.planStartDate) return null
     const [y, m, d] = profile.planStartDate.split('-').map(Number)
     const start = new Date(y, m - 1, d)
+    const startDow = (start.getDay() + 6) % 7
+    const startMonday = new Date(start.getTime() - startDow * 86400000)
     const today = new Date(); today.setHours(0, 0, 0, 0)
-    const diff = Math.floor((today.getTime() - start.getTime()) / 86400000)
+    const diff = Math.floor((today.getTime() - startMonday.getTime()) / 86400000)
     if (diff < 0 || diff >= 112) return null
     return Math.floor(diff / 7) + 1
   })()
