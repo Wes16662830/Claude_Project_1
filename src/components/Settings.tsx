@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { fmtTime, parseTime } from '../data/raceData'
 import {
   DIVISIONS, EQUIPMENT_CATALOG, FITNESS_LEVELS, getDivision, getStationLoads, DEFAULT_PROFILE,
-  raceDateToPlanStart, weeksUntilRace,
+  raceDateToPlanStart, weeksUntilRace, EQUIPMENT_PRESETS,
   type Profile, type EquipmentId, type Equipment, type FitnessLevel, type StationLoads,
 } from '../data/profile'
 import CustomProgramEditor from './CustomProgramEditor'
@@ -67,7 +67,7 @@ function NumberInput({
   )
 }
 const GROUP_LABELS: Record<Equipment['group'], string> = {
-  hyrox: 'Hyrox machines', free: 'Free weights', accessory: 'Accessories',
+  hyrox: 'Hyrox machines', free: 'Free weights', gym: 'Gym machines', accessory: 'Accessories',
 }
 
 interface Props {
@@ -93,7 +93,7 @@ export default function Settings({ profile, setProfile, onSetCustomProgram, onSe
 
   const reset = () => setProfile({ ...DEFAULT_PROFILE, segments: DEFAULT_PROFILE.segments.map(s => ({ ...s })) })
 
-  const grouped = (['hyrox', 'free', 'accessory'] as Equipment['group'][]).map(g => ({
+  const grouped = (['free', 'gym', 'accessory', 'hyrox'] as Equipment['group'][]).map(g => ({
     group: g, items: EQUIPMENT_CATALOG.filter(e => e.group === g),
   }))
 
@@ -291,9 +291,36 @@ export default function Settings({ profile, setProfile, onSetCustomProgram, onSe
       {/* Equipment */}
       <div style={card}>
         <div style={sectionTitle}>My Equipment</div>
-        <div style={{ fontSize: 12, color: '#666', marginBottom: 16 }}>
-          Tap everything you own. The plan resolves each station to your best available movement.
+        <div style={{ fontSize: 12, color: '#666', marginBottom: 12 }}>
+          Tap everything you can use. Hyrox stations and every PPL lift resolve to the best movement your kit allows.
         </div>
+
+        {/* One-tap setups */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+          {EQUIPMENT_PRESETS.map(preset => {
+            const active = preset.items.length === profile.equipment.length
+              && preset.items.every(i => profile.equipment.includes(i))
+            return (
+              <button
+                key={preset.id}
+                title={preset.desc}
+                onClick={() => update({ equipment: [...preset.items] })}
+                style={{
+                  padding: '7px 12px', borderRadius: 8, fontSize: 12, cursor: 'pointer',
+                  border: `1px solid ${active ? '#2a8c5a' : '#2a2a2a'}`,
+                  background: active ? '#2a8c5a22' : '#0a0a0a',
+                  color: active ? '#2a8c5a' : '#aaa', fontWeight: active ? 700 : 400,
+                }}
+              >
+                {active ? '✓ ' : ''}{preset.label}
+              </button>
+            )
+          })}
+        </div>
+        <div style={{ fontSize: 11, color: '#555', marginBottom: 16 }}>
+          {profile.equipment.length} item{profile.equipment.length !== 1 ? 's' : ''} selected — or fine-tune below.
+        </div>
+
         {grouped.map(({ group, items }) => (
           <div key={group} style={{ marginBottom: 16 }}>
             <div style={{ fontSize: 11, color: '#666', marginBottom: 8 }}>{GROUP_LABELS[group]}</div>

@@ -8,7 +8,7 @@
 // with no special-casing.
 
 import type { TrainingSession } from './trainingPlan'
-import type { FitnessLevel, CustomExercise } from './profile'
+import type { FitnessLevel, CustomExercise, EquipmentId } from './profile'
 
 export type PPLKey = 'push' | 'pull' | 'legs'
 
@@ -81,113 +81,163 @@ function phaseFor(weekNum: number): PhaseKey {
 }
 
 // ─── Sessions ────────────────────────────────────────────────────────────────
-interface Lift { name: string; role: Role; subs: [string, string]; cue: string; reps?: string }
+// Each lift is a list of variants in preference order, tagged with the kit it
+// needs. The app picks the best one the athlete actually has; the next two
+// available options become the on-screen substitutions. The final variant of
+// every list needs no equipment, so there is always something to do.
+interface Variant { name: string; needs: EquipmentId[] }
+interface Lift { role: Role; cue: string; reps?: string; variants: Variant[] }
 interface DayTemplate { key: PPLKey; label: string; focus: string; lifts: Lift[] }
+
+const v = (name: string, ...needs: EquipmentId[]): Variant => ({ name, needs })
 
 const DAYS: DayTemplate[] = [
   {
     key: 'push', label: 'Push A', focus: 'Chest & shoulders — strength',
     lifts: [
-      { name: 'Barbell Bench Press', role: 'main', subs: ['Dumbbell Bench Press', 'Machine Chest Press'],
-        cue: 'Shoulder blades pinned back, feet driving into the floor. Touch low chest, press up and slightly back.' },
-      { name: 'Standing Overhead Press', role: 'secondary', subs: ['Seated Dumbbell Shoulder Press', 'Landmine Press'],
-        cue: 'Squeeze glutes and brace so you don’t lean back. Push your head through once the bar passes your face.' },
-      { name: 'Incline Dumbbell Press', role: 'accessory', subs: ['Incline Machine Press', 'Low-Incline Smith Press'],
-        cue: 'Bench around 30°. Lower slowly until you feel a deep stretch across the upper chest.' },
-      { name: 'Cable Lateral Raise', role: 'accessory', subs: ['Dumbbell Lateral Raise', 'Machine Lateral Raise'],
-        cue: 'Lead with the elbow, not the hand. Stop at shoulder height and control the way down.' },
-      { name: 'Weighted Dip', role: 'accessory', subs: ['Close-Grip Bench Press', 'Bench Dip'],
-        cue: 'Stay fairly upright to bias triceps. Go to about 90° at the elbow — no bouncing at the bottom.' },
-      { name: 'Overhead Cable Triceps Extension', role: 'accessory', subs: ['Dumbbell Overhead Extension', 'EZ-Bar Skullcrusher'],
-        cue: 'Keep elbows pointing forward and let the weight stretch the long head fully before extending.' },
+      { role: 'main', cue: 'Shoulder blades pinned back, feet driving into the floor. Touch low chest, press up and slightly back.',
+        variants: [v('Barbell Bench Press', 'barbell', 'bench'), v('Dumbbell Bench Press', 'dumbbell', 'bench'),
+          v('Smith Machine Bench Press', 'smith', 'bench'), v('Machine Chest Press', 'machine_press'), v('Push-Up')] },
+      { role: 'secondary', cue: 'Squeeze glutes and brace so you don’t lean back. Push your head through once the bar passes your face.',
+        variants: [v('Standing Overhead Press', 'barbell', 'rack'), v('Seated Dumbbell Shoulder Press', 'dumbbell', 'bench'),
+          v('Machine Shoulder Press', 'machine_press'), v('Kettlebell Overhead Press', 'kettlebell'), v('Pike Push-Up')] },
+      { role: 'accessory', cue: 'Bench around 30°. Lower slowly until you feel a deep stretch across the upper chest.',
+        variants: [v('Incline Dumbbell Press', 'dumbbell', 'bench'), v('Incline Barbell Bench Press', 'barbell', 'bench', 'rack'),
+          v('Smith Machine Incline Press', 'smith', 'bench'), v('Decline Push-Up')] },
+      { role: 'accessory', cue: 'Lead with the elbow, not the hand. Stop at shoulder height and control the way down.',
+        variants: [v('Cable Lateral Raise', 'cable'), v('Dumbbell Lateral Raise', 'dumbbell'),
+          v('Band Lateral Raise', 'bands'), v('Lateral Raise Isometric Hold')] },
+      { role: 'accessory', cue: 'Stay fairly upright to bias triceps. Go to about 90° at the elbow — no bouncing at the bottom.',
+        variants: [v('Weighted Dip', 'dip_bars'), v('Dip', 'dip_bars'),
+          v('Close-Grip Bench Press', 'barbell', 'bench'), v('Bench Dip')] },
+      { role: 'accessory', cue: 'Keep elbows pointing forward and let the weight stretch the long head fully before extending.',
+        variants: [v('Overhead Cable Triceps Extension', 'cable'), v('EZ-Bar Skullcrusher', 'ez_bar', 'bench'),
+          v('Dumbbell Overhead Extension', 'dumbbell'), v('Band Overhead Extension', 'bands'), v('Diamond Push-Up')] },
     ],
   },
   {
     key: 'pull', label: 'Pull A', focus: 'Back thickness, grip & carries — strength',
     lifts: [
-      { name: 'Bent Over Barbell Row', role: 'main', subs: ['Chest-Supported Dumbbell Row', 'Seated Cable Row'],
-        cue: 'Hinge to about 45°, brace hard and pull the bar to your belly button. No standing up to cheat the rep.' },
-      { name: 'Weighted Pull-Up', role: 'secondary', subs: ['Lat Pulldown', 'Assisted Pull-Up'],
-        cue: 'Start from a dead hang, drive elbows down to your ribs. Chest to the bar if you can.' },
-      { name: 'One-Arm Dumbbell Row', role: 'accessory', subs: ['Single-Arm Cable Row', 'Meadows-Style Landmine Row'],
-        cue: 'Pull the dumbbell toward your hip, not your armpit. Full stretch at the bottom each rep.' },
-      { name: 'Face Pull', role: 'accessory', subs: ['Reverse Pec Deck', 'Band Pull-Apart'],
-        cue: 'Rope to eye level, pull the ends apart and finish with thumbs pointing back. Great for shoulder health.' },
-      { name: 'Barbell Curl', role: 'accessory', subs: ['EZ-Bar Curl', 'Cable Curl'],
-        cue: 'Elbows stay at your sides. Squeeze hard at the top and lower for a full two seconds.' },
-      { name: "Farmer's Walk", role: 'finisher', subs: ['Trap-Bar Carry', 'Dumbbell Suitcase Carry'], reps: '40m',
-        cue: 'Heavy but upright: tall chest, short fast steps. Direct carry-over to the Hyrox farmers carry.' },
+      { role: 'main', cue: 'Hinge to about 45°, brace hard and pull the bar to your belly button. No standing up to cheat the rep.',
+        variants: [v('Bent Over Barbell Row', 'barbell'), v('Chest-Supported Dumbbell Row', 'dumbbell', 'bench'),
+          v('Seated Cable Row', 'cable'), v('Chest-Supported Machine Row', 'machine_row'), v('Inverted Row')] },
+      { role: 'secondary', cue: 'Start from a dead hang, drive elbows down to your ribs. Chest to the bar if you can.',
+        variants: [v('Weighted Pull-Up', 'pullup_bar'), v('Pull-Up', 'pullup_bar'),
+          v('Lat Pulldown', 'machine_row'), v('Cable Lat Pulldown', 'cable'), v('Band Pulldown', 'bands'), v('Inverted Row')] },
+      { role: 'accessory', cue: 'Pull the dumbbell toward your hip, not your armpit. Full stretch at the bottom each rep.',
+        variants: [v('One-Arm Dumbbell Row', 'dumbbell'), v('Single-Arm Cable Row', 'cable'),
+          v('Kettlebell Row', 'kettlebell'), v('Towel Inverted Row')] },
+      { role: 'accessory', cue: 'Rope to eye level, pull the ends apart and finish with thumbs pointing back. Great for shoulder health.',
+        variants: [v('Face Pull', 'cable'), v('Reverse Pec Deck', 'machine_row'),
+          v('Bent-Over Dumbbell Rear Delt Fly', 'dumbbell'), v('Band Pull-Apart', 'bands'), v('Prone Y-Raise')] },
+      { role: 'accessory', cue: 'Elbows stay at your sides. Squeeze hard at the top and lower for a full two seconds.',
+        variants: [v('Barbell Curl', 'barbell'), v('EZ-Bar Curl', 'ez_bar'), v('Dumbbell Curl', 'dumbbell'),
+          v('Cable Curl', 'cable'), v('Band Curl', 'bands'), v('Towel Isometric Curl')] },
+      { role: 'finisher', reps: '40m', cue: 'Heavy but upright: tall chest, short fast steps. Direct carry-over to the Hyrox farmers carry.',
+        variants: [v('Farmer\'s Walk', 'dumbbell'), v('Trap-Bar Carry', 'trap_bar'),
+          v('Kettlebell Suitcase Carry', 'kettlebell'), v('Sandbag Carry', 'sandbag'), v('Plank')] },
     ],
   },
   {
     key: 'legs', label: 'Legs A', focus: 'Squat strength & hamstrings',
     lifts: [
-      { name: 'Back Squat', role: 'main', subs: ['Hack Squat', 'Smith Machine Squat'],
-        cue: 'Big breath and brace before each rep. Knees track over toes, hit at least parallel, drive up through mid-foot.' },
-      { name: 'Romanian Deadlift', role: 'secondary', subs: ['Dumbbell Romanian Deadlift', 'Good Morning'],
-        cue: 'Soft knees, push hips back until the hamstrings are loaded. Bar stays against your legs the whole way.' },
-      { name: 'Walking Lunge', role: 'accessory', subs: ['Reverse Lunge', 'Dumbbell Split Squat'], reps: '10-12 / leg',
-        cue: 'Long stride, back knee kisses the floor, torso tall. This builds exactly what the sandbag lunges demand.' },
-      { name: 'Lying Leg Curl', role: 'accessory', subs: ['Seated Leg Curl', 'Nordic Ham Curl'],
-        cue: 'Hips pressed into the pad. Curl fast, lower slow, and don’t let the weight stack touch between reps.' },
-      { name: 'Standing Calf Raise', role: 'accessory', subs: ['Leg Press Calf Raise', 'Single-Leg Calf Raise'],
-        cue: 'Pause one second in the deep stretch at the bottom, then rise all the way onto your big toe.' },
-      { name: 'Hanging Leg Raise', role: 'finisher', subs: ['Hanging Knee Raise', 'Reverse Crunch'],
-        cue: 'Curl your pelvis up rather than just swinging the legs. Slow and controlled on the way down.' },
+      { role: 'main', cue: 'Big breath and brace before each rep. Knees track over toes, hit at least parallel, drive up through mid-foot.',
+        variants: [v('Back Squat', 'barbell', 'rack'), v('Hack Squat', 'machine_legs'), v('Smith Machine Squat', 'smith'),
+          v('Goblet Squat', 'dumbbell'), v('Kettlebell Goblet Squat', 'kettlebell'), v('Bodyweight Squat')] },
+      { role: 'secondary', cue: 'Soft knees, push hips back until the hamstrings are loaded. Bar stays against your legs the whole way.',
+        variants: [v('Romanian Deadlift', 'barbell'), v('Dumbbell Romanian Deadlift', 'dumbbell'),
+          v('Kettlebell Romanian Deadlift', 'kettlebell'), v('Single-Leg Romanian Deadlift')] },
+      { role: 'accessory', reps: '10-12 / leg', cue: 'Long stride, back knee kisses the floor, torso tall. This builds exactly what the sandbag lunges demand.',
+        variants: [v('Walking Lunge', 'dumbbell'), v('Barbell Walking Lunge', 'barbell'),
+          v('Sandbag Lunge', 'sandbag'), v('Bodyweight Reverse Lunge')] },
+      { role: 'accessory', cue: 'Hips pressed into the pad. Curl fast, lower slow, and don’t let the weight stack touch between reps.',
+        variants: [v('Lying Leg Curl', 'machine_legs'), v('Seated Leg Curl', 'machine_legs'),
+          v('Band Leg Curl', 'bands'), v('Nordic Ham Curl')] },
+      { role: 'accessory', cue: 'Pause one second in the deep stretch at the bottom, then rise all the way onto your big toe.',
+        variants: [v('Standing Calf Raise', 'machine_legs'), v('Smith Machine Calf Raise', 'smith'),
+          v('Dumbbell Calf Raise', 'dumbbell'), v('Single-Leg Calf Raise')] },
+      { role: 'finisher', cue: 'Curl your pelvis up rather than just swinging the legs. Slow and controlled on the way down.',
+        variants: [v('Hanging Leg Raise', 'pullup_bar'), v('Cable Crunch', 'cable'),
+          v('Ab Wheel Rollout', 'ab_wheel'), v('Reverse Crunch')] },
     ],
   },
   {
     key: 'push', label: 'Push B', focus: 'Upper chest & delts — size',
     lifts: [
-      { name: 'Incline Barbell Bench Press', role: 'main', subs: ['Incline Dumbbell Press', 'Incline Smith Press'],
-        cue: 'Low incline (about 30°). Bar touches just under the collarbone; keep the wrists stacked over elbows.' },
-      { name: 'Seated Dumbbell Shoulder Press', role: 'secondary', subs: ['Machine Shoulder Press', 'Arnold Press'],
-        cue: 'Back against the pad, lower until the dumbbells are about ear height, press up without clanging them.' },
-      { name: 'Cable Crossover', role: 'accessory', subs: ['Pec Deck', 'Dumbbell Fly'],
-        cue: 'Slight bend in the elbows, hug a big tree. Pause and squeeze where the hands meet.' },
-      { name: 'Seated Dumbbell Lateral Raise', role: 'accessory', subs: ['Cable Lateral Raise', 'Machine Lateral Raise'],
-        cue: 'Sit tall so you can’t swing. Raise out to the side, pinkies slightly up, and pause at the top.' },
-      { name: 'Triceps Pushdown', role: 'accessory', subs: ['Rope Pushdown', 'Close-Grip Push-Up'],
-        cue: 'Pin your elbows, push all the way down and flex the triceps for a beat before letting it rise.' },
-      { name: 'Push-Up', role: 'finisher', subs: ['Deficit Push-Up', 'Kneeling Push-Up'],
-        cue: 'Rigid plank, chest to the floor every rep. Builds the pressing endurance burpees and wall balls need.' },
+      { role: 'main', cue: 'Low incline (about 30°). Bar touches just under the collarbone; keep the wrists stacked over elbows.',
+        variants: [v('Incline Barbell Bench Press', 'barbell', 'bench', 'rack'), v('Incline Dumbbell Press', 'dumbbell', 'bench'),
+          v('Smith Machine Incline Press', 'smith', 'bench'), v('Machine Chest Press', 'machine_press'), v('Decline Push-Up')] },
+      { role: 'secondary', cue: 'Back against the pad, lower until the dumbbells are about ear height, press up without clanging them.',
+        variants: [v('Seated Dumbbell Shoulder Press', 'dumbbell', 'bench'), v('Machine Shoulder Press', 'machine_press'),
+          v('Standing Overhead Press', 'barbell'), v('Kettlebell Overhead Press', 'kettlebell'), v('Pike Push-Up')] },
+      { role: 'accessory', cue: 'Slight bend in the elbows, hug a big tree. Pause and squeeze where the hands meet.',
+        variants: [v('Cable Crossover', 'cable'), v('Pec Deck', 'machine_press'),
+          v('Dumbbell Fly', 'dumbbell', 'bench'), v('Band Chest Fly', 'bands'), v('Wide Push-Up')] },
+      { role: 'accessory', cue: 'Sit tall so you can’t swing. Raise out to the side, pinkies slightly up, and pause at the top.',
+        variants: [v('Seated Dumbbell Lateral Raise', 'dumbbell', 'bench'), v('Cable Lateral Raise', 'cable'),
+          v('Band Lateral Raise', 'bands'), v('Lateral Raise Isometric Hold')] },
+      { role: 'accessory', cue: 'Pin your elbows, push all the way down and flex the triceps for a beat before letting it rise.',
+        variants: [v('Triceps Pushdown', 'cable'), v('Band Triceps Pushdown', 'bands'),
+          v('Dumbbell Triceps Kickback', 'dumbbell'), v('Close-Grip Push-Up')] },
+      { role: 'finisher', cue: 'Rigid plank, chest to the floor every rep. Builds the pressing endurance burpees and wall balls need.',
+        variants: [v('Deficit Push-Up', 'dumbbell'), v('Push-Up')] },
     ],
   },
   {
     key: 'pull', label: 'Pull B', focus: 'Lats, posterior chain & arms — size',
     lifts: [
-      { name: 'Trap-Bar Deadlift', role: 'main', subs: ['Conventional Deadlift', 'Rack Pull'],
-        cue: 'Stand in the middle, push the floor away and lock out with glutes. Powers your sled push and pull.' },
-      { name: 'Lat Pulldown', role: 'secondary', subs: ['Pull-Up', 'Machine Pulldown'],
-        cue: 'Lean back slightly, pull to the top of the chest and think “elbows into back pockets”.' },
-      { name: 'Seated Cable Row', role: 'accessory', subs: ['Chest-Supported Machine Row', 'T-Bar Row'],
-        cue: 'Let the shoulders stretch forward, then row and squeeze the shoulder blades together. Torso stays still.' },
-      { name: 'Rear Delt Fly', role: 'accessory', subs: ['Reverse Pec Deck', 'Cable Rear Delt Fly'],
-        cue: 'Light weight, perfect form. Sweep the arms wide, not back, and keep the traps relaxed.' },
-      { name: 'Hammer Curl', role: 'accessory', subs: ['Rope Cable Curl', 'Cross-Body Dumbbell Curl'],
-        cue: 'Neutral grip, no swinging. Hits the forearms too — good for grip-heavy stations.' },
-      { name: 'Dead Hang', role: 'finisher', subs: ['Plate Pinch Hold', 'Towel Hang'], reps: 'max time',
-        cue: 'Hang from the bar with straight arms as long as you can. Grip endurance for farmers, sled and wall balls.' },
+      { role: 'main', cue: 'Stand in the middle, push the floor away and lock out with glutes. Powers your sled push and pull.',
+        variants: [v('Trap-Bar Deadlift', 'trap_bar'), v('Conventional Deadlift', 'barbell'),
+          v('Dumbbell Deadlift', 'dumbbell'), v('Kettlebell Deadlift', 'kettlebell'), v('Single-Leg Romanian Deadlift')] },
+      { role: 'secondary', cue: 'Lean back slightly, pull to the top of the chest and think “elbows into back pockets”.',
+        variants: [v('Lat Pulldown', 'machine_row'), v('Cable Lat Pulldown', 'cable'),
+          v('Pull-Up', 'pullup_bar'), v('Band Pulldown', 'bands'), v('Inverted Row')] },
+      { role: 'accessory', cue: 'Let the shoulders stretch forward, then row and squeeze the shoulder blades together. Torso stays still.',
+        variants: [v('Seated Cable Row', 'cable'), v('Chest-Supported Machine Row', 'machine_row'),
+          v('T-Bar Row', 'barbell'), v('One-Arm Dumbbell Row', 'dumbbell'), v('Inverted Row')] },
+      { role: 'accessory', cue: 'Light weight, perfect form. Sweep the arms wide, not back, and keep the traps relaxed.',
+        variants: [v('Reverse Pec Deck', 'machine_row'), v('Cable Rear Delt Fly', 'cable'),
+          v('Bent-Over Dumbbell Rear Delt Fly', 'dumbbell'), v('Band Pull-Apart', 'bands'), v('Prone Y-Raise')] },
+      { role: 'accessory', cue: 'Neutral grip, no swinging. Hits the forearms too — good for grip-heavy stations.',
+        variants: [v('Hammer Curl', 'dumbbell'), v('Rope Cable Curl', 'cable'),
+          v('Band Hammer Curl', 'bands'), v('Towel Isometric Curl')] },
+      { role: 'finisher', reps: 'max time', cue: 'Hang from the bar with straight arms as long as you can. Grip endurance for farmers, sled and wall balls.',
+        variants: [v('Dead Hang', 'pullup_bar'), v('Farmer\'s Hold', 'dumbbell'),
+          v('Kettlebell Hold', 'kettlebell'), v('Plank')] },
     ],
   },
   {
     key: 'legs', label: 'Legs B', focus: 'Quads, glutes & single-leg — size',
     lifts: [
-      { name: 'Front Squat', role: 'main', subs: ['Goblet Squat', 'Leg Press'],
-        cue: 'Elbows high, chest up, sit straight down between your heels. Stay upright — same position as a wall ball.' },
-      { name: 'Bulgarian Split Squat', role: 'secondary', subs: ['Dumbbell Step-Up', 'Reverse Lunge'], reps: '8-10 / leg',
-        cue: 'Rear foot on a bench, most of the weight in the front leg. Drop the back knee straight down.' },
-      { name: 'Barbell Hip Thrust', role: 'accessory', subs: ['Glute Bridge', 'Cable Pull-Through'],
-        cue: 'Upper back on the bench, chin tucked. Drive through the heels and hold the squeeze for a second at the top.' },
-      { name: 'Leg Extension', role: 'accessory', subs: ['Sissy Squat', 'Reverse Sled Drag'],
-        cue: 'Point the toes up, kick to full lockout and hold, then lower slowly. Builds knee-friendly quad strength.' },
-      { name: 'Seated Calf Raise', role: 'accessory', subs: ['Standing Calf Raise', 'Leg Press Calf Raise'],
-        cue: 'Full range: deep stretch, full squeeze. Calves take a beating on the 8 km — make them bulletproof.' },
-      { name: 'Ab Wheel Rollout', role: 'finisher', subs: ['Plank', 'Dead Bug'],
-        cue: 'Squeeze glutes and keep the ribs down. Roll only as far as you can without your lower back sagging.' },
+      { role: 'main', cue: 'Elbows high, chest up, sit straight down between your heels. Stay upright — same position as a wall ball.',
+        variants: [v('Front Squat', 'barbell', 'rack'), v('Leg Press', 'machine_legs'),
+          v('Goblet Squat', 'dumbbell'), v('Kettlebell Front Squat', 'kettlebell'), v('Bodyweight Squat')] },
+      { role: 'secondary', reps: '8-10 / leg', cue: 'Rear foot on a bench, most of the weight in the front leg. Drop the back knee straight down.',
+        variants: [v('Bulgarian Split Squat', 'dumbbell', 'bench'), v('Dumbbell Step-Up', 'dumbbell'),
+          v('Barbell Split Squat', 'barbell'), v('Bodyweight Bulgarian Split Squat')] },
+      { role: 'accessory', cue: 'Upper back on the bench, chin tucked. Drive through the heels and hold the squeeze for a second at the top.',
+        variants: [v('Barbell Hip Thrust', 'barbell', 'bench'), v('Dumbbell Hip Thrust', 'dumbbell', 'bench'),
+          v('Cable Pull-Through', 'cable'), v('Kettlebell Swing', 'kettlebell'), v('Glute Bridge')] },
+      { role: 'accessory', cue: 'Point the toes up, kick to full lockout and hold, then lower slowly. Builds knee-friendly quad strength.',
+        variants: [v('Leg Extension', 'machine_legs'), v('Reverse Sled Drag', 'sled'),
+          v('Band Leg Extension', 'bands'), v('Sissy Squat')] },
+      { role: 'accessory', cue: 'Full range: deep stretch, full squeeze. Calves take a beating on the 8 km — make them bulletproof.',
+        variants: [v('Seated Calf Raise', 'machine_legs'), v('Smith Machine Calf Raise', 'smith'),
+          v('Dumbbell Calf Raise', 'dumbbell'), v('Single-Leg Calf Raise')] },
+      { role: 'finisher', cue: 'Squeeze glutes and keep the ribs down. Roll only as far as you can without your lower back sagging.',
+        variants: [v('Ab Wheel Rollout', 'ab_wheel'), v('Cable Crunch', 'cable'),
+          v('Hanging Knee Raise', 'pullup_bar'), v('Plank')] },
     ],
   },
 ]
+
+/** Best variant the athlete's kit allows, plus the next two as substitutions. */
+function resolveLift(lift: Lift, owned: EquipmentId[]): { name: string; subs: string[] } {
+  const available = lift.variants.filter(variant => variant.needs.every(n => owned.includes(n)))
+  const chosen = available[0] ?? lift.variants[lift.variants.length - 1]
+  const subs = available.filter(variant => variant !== chosen).slice(0, 2).map(variant => variant.name)
+  return { name: chosen.name, subs }
+}
 
 const LOAD_GUIDANCE: Record<FitnessLevel, string> = {
   beginner:     'Beginner: use the lower end of each rep range and keep the RPE a point lower. Technique first.',
@@ -205,26 +255,34 @@ export function getStrengthSession(
   weekNum: number,
   slot: number,
   fitness: FitnessLevel,
+  equipment: EquipmentId[] = [],
 ): TrainingSession {
   const globalIndex = (weekNum - 1) * 5 + Math.max(0, slot)
   const day = DAYS[globalIndex % DAYS.length]
   const phaseKey = phaseFor(weekNum)
   const phase = PHASES[phaseKey]
 
+  // How many lifts had to drop to the no-equipment fallback
+  let scaled = 0
   const exercises: CustomExercise[] = day.lifts.map(l => {
     const rx = phase.rx[l.role]
-    const reps = l.reps ?? rx.reps
+    const { name, subs } = resolveLift(l, equipment)
+    if (name === l.variants[l.variants.length - 1].name && l.variants.length > 1) scaled++
     return {
-      name: l.name,
+      name,
       warmup: rx.warmup,
       sets: rx.sets,
-      reps,
+      reps: l.reps ?? rx.reps,
       rpe: rx.rpe,
       rest: rx.rest,
-      subs: [...l.subs],
+      subs,
       notes: rx.tip ? `${l.cue} ${rx.tip}` : l.cue,
     }
   })
+
+  const kitNote = scaled >= 4
+    ? '\n\nEvery lift is scaled to bodyweight — add your kit in Settings → My Equipment for the full programme.'
+    : '\n\nExercises are matched to the equipment set in Settings → My Equipment.'
 
   return {
     type: 'strength',
@@ -233,7 +291,7 @@ export function getStrengthSession(
     title: `${day.label} — ${day.focus}`,
     duration: phaseKey === 'deload' ? '35-45 min' : '55-70 min',
     detail: exercises.map(e => `${e.name}: ${e.sets} × ${e.reps} @ RPE ${e.rpe}`).join('\n'),
-    notes: `${phase.focus}\n\n${LOAD_GUIDANCE[fitness]}`,
+    notes: `${phase.focus}\n\n${LOAD_GUIDANCE[fitness]}${kitNote}`,
     stations: [],
     exercises,
   }

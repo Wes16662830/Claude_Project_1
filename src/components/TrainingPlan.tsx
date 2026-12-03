@@ -420,7 +420,7 @@ export default function TrainingPlan({ profile, completed, onToggleComplete, not
                   const useStrength = strengthMode && isWorkoutDay
                   const useCustom = customMode && isWorkoutDay && !!custDay && !!activeProgram
                   const s = useStrength
-                    ? getStrengthSession(week.week, slotIdx, profile.fitnessLevel)
+                    ? getStrengthSession(week.week, slotIdx, profile.fitnessLevel, profile.equipment)
                     : useCustom && custDay && activeProgram
                     ? customSessionFromDay(activeProgram, custDay)
                     : planS

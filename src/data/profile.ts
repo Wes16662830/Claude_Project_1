@@ -56,11 +56,13 @@ export type EquipmentId =
   | 'skierg' | 'rower' | 'sled' | 'wall_ball'
   | 'barbell' | 'rack' | 'dumbbell' | 'kettlebell'
   | 'sandbag' | 'bands' | 'pullup_bar' | 'treadmill'
+  | 'bench' | 'cable' | 'smith' | 'machine_press' | 'machine_row'
+  | 'machine_legs' | 'dip_bars' | 'ez_bar' | 'trap_bar' | 'ab_wheel'
 
 export interface Equipment {
   id: EquipmentId
   label: string
-  group: 'hyrox' | 'free' | 'accessory'
+  group: 'hyrox' | 'free' | 'gym' | 'accessory'
 }
 
 export const EQUIPMENT_CATALOG: Equipment[] = [
@@ -73,9 +75,44 @@ export const EQUIPMENT_CATALOG: Equipment[] = [
   { id:'dumbbell',   label:'Dumbbells',       group:'free' },
   { id:'kettlebell', label:'Kettlebells',     group:'free' },
   { id:'sandbag',    label:'Sandbag',         group:'free' },
+  { id:'ez_bar',     label:'EZ curl bar',     group:'free' },
+  { id:'trap_bar',   label:'Trap / hex bar',  group:'free' },
+  { id:'bench',      label:'Adjustable bench', group:'gym' },
+  { id:'cable',      label:'Cable machine',   group:'gym' },
+  { id:'smith',      label:'Smith machine',   group:'gym' },
+  { id:'machine_press', label:'Chest/shoulder press machine', group:'gym' },
+  { id:'machine_row',   label:'Lat pulldown / row machine',  group:'gym' },
+  { id:'machine_legs',  label:'Leg press / curl / extension', group:'gym' },
+  { id:'dip_bars',   label:'Dip bars',        group:'gym' },
   { id:'bands',      label:'Resistance bands', group:'accessory' },
   { id:'pullup_bar', label:'Pull-up bar',     group:'accessory' },
   { id:'treadmill',  label:'Treadmill',       group:'accessory' },
+  { id:'ab_wheel',   label:'Ab wheel',        group:'accessory' },
+]
+
+// One-tap setups. "Full gym" is everything; the others are common subsets.
+export const EQUIPMENT_PRESETS: { id: string; label: string; desc: string; items: EquipmentId[] }[] = [
+  {
+    id: 'full_gym', label: 'Full gym', desc: 'Commercial gym — machines, cables, racks, the lot.',
+    items: EQUIPMENT_CATALOG.map(e => e.id),
+  },
+  {
+    id: 'gym_no_hyrox', label: 'Standard gym', desc: 'Full weights room but no Hyrox-specific kit.',
+    items: ['barbell', 'rack', 'dumbbell', 'kettlebell', 'ez_bar', 'trap_bar', 'bench', 'cable', 'smith',
+      'machine_press', 'machine_row', 'machine_legs', 'dip_bars', 'bands', 'pullup_bar', 'treadmill', 'ab_wheel', 'rower'],
+  },
+  {
+    id: 'home_gym', label: 'Home gym', desc: 'Barbell, rack, bench, dumbbells, pull-up bar.',
+    items: ['barbell', 'rack', 'bench', 'dumbbell', 'kettlebell', 'ez_bar', 'bands', 'pullup_bar', 'ab_wheel'],
+  },
+  {
+    id: 'minimal', label: 'Minimal', desc: 'Dumbbells, bands and a pull-up bar.',
+    items: ['dumbbell', 'kettlebell', 'bands', 'pullup_bar'],
+  },
+  {
+    id: 'bodyweight', label: 'Bodyweight', desc: 'No kit — every lift falls back to a bodyweight option.',
+    items: [],
+  },
 ]
 
 // ---------------------------------------------------------------------------

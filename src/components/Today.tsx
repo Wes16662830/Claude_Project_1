@@ -472,7 +472,7 @@ export default function Today({ profile, completed, onToggleComplete, onSetDayMo
   const useStrength = mode === 'strength' && isWorkoutDay
   const useCustom = mode === 'custom' && isWorkoutDay && !!customDay
   const session = useStrength
-    ? getStrengthSession(pos.weekNum, slot, profile.fitnessLevel)
+    ? getStrengthSession(pos.weekNum, slot, profile.fitnessLevel, profile.equipment)
     : useCustom && customDay && activeProgram
     ? customSessionFromDay(activeProgram, customDay)
     : planSession
